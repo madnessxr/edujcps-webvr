@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="zh-HK">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>海洋守護隊 · 大嶼山海域</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+<body>
+<canvas id="ocean" aria-label="大嶼山海域 3D 遊戲"></canvas>
+<div id="interface">
+  <header>
+    <div class="brand">
+      <svg viewBox="0 0 60 52" fill="currentColor" aria-hidden="true">
+        <path d="M30 34C31 17 17 10 4 9c4 11 11 16 20 16l4 10zm0 0c-3-16 5-29 26-31-3 11-10 17-19 19l-5 12z"/>
+        <path d="M3 33q8-6 18 0t18 0 18 0M10 43q5-4 14 0t20-1" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>
+      </svg>
+      <span>海洋守護隊<small>OCEAN GUARDIANS</small></span>
+    </div>
+    <nav>
+      <button id="sound" aria-label="靜音" title="靜音"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3z"/><path id="waves" d="M16 8q4 4 0 8M19 5q7 7 0 14"/></svg></button>
+      <button id="vr"><svg viewBox="0 0 24 24"><path d="M5 5h14q3 0 3 3v8q0 3-3 3h-2q-2 0-3-2l-1-2h-2l-1 2q-1 2-3 2H5q-3 0-3-3V8q0-3 3-3Z"/><path d="M7 10v2m10-2v2"/></svg>進入 VR</button>
+    </nav>
+  </header>
+  <main hidden>
+    <div class="eyebrow"><b id="chapter"></b><i></i><svg viewBox="0 0 24 24"><path d="M20 10q0 5-8 12Q4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.6"/></svg>大嶼山海域</div>
+    <h1></h1>
+    <p id="copy"></p>
+    <div class="actions"><button id="primary"></button><button id="secondary"></button></div>
+  </main>
+  <aside hidden><span></span><b></b><em></em></aside>
+  <footer hidden>
+    <div><svg viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="7"/><path d="M12 6v4"/></svg>滑鼠或觸控<span></span><svg viewBox="0 0 24 24"><ellipse cx="12" cy="7" rx="9" ry="5"/><path d="M8 12l1 7q1 4 6 2l2-10M10 7h4"/></svg>VR 控制器扳機鍵</div>
+    <div id="route"></div>
+  </footer>
+  <div id="message" role="status">正在載入海域…</div>
+</div>
+<script type="module" src="game.js"></script>
+</body>
+</html>
