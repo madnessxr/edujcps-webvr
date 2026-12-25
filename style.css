@@ -3,35 +3,36 @@
 body{margin:0;background:#042942;overflow:hidden;user-select:none}
 #ocean,#interface{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
 #interface{pointer-events:none}
-.menu #interface{background:linear-gradient(90deg,#021e37df,#01274090 33%,transparent 64%),linear-gradient(0deg,#00172c7d,transparent 27%)}
+.menu #interface{background:linear-gradient(0deg,#00172caa,transparent 29%),url("assets/reef.jpg") center/cover}
+.menu.surface #interface{background:linear-gradient(0deg,#00172ca8,transparent 30%),url("assets/bay.jpg") center/cover}
 header,footer,nav,.brand,button,.eyebrow,.actions,footer div{display:flex;align-items:center}
 header,footer{position:absolute;left:var(--edge);right:var(--edge);justify-content:space-between}
-header{top:5vh}
-.brand{gap:12px;font-size:21px;letter-spacing:3px;font-weight:900;line-height:1.35}
-.brand svg{width:51px;height:auto;color:var(--mint);stroke:none}
-.brand small{display:block;font:700 9px/1.6 Arial;letter-spacing:1.8px}
+header{top:0;left:0;right:0;padding:12px var(--edge);background:#041f32e8;border-bottom:1px solid #86f2ff88}
+.brand{gap:9px;font-size:16px;font-weight:900;line-height:1.45}
+.brand img{width:42px;height:auto}
+.brand small{display:block;font:500 10px/1.15 Arial;letter-spacing:.45px}
 nav{gap:12px}
 svg{width:22px;height:22px;stroke:currentColor;stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round}
 .brand svg{fill:currentColor}
-button{font:700 16px inherit;font-family:inherit;font-weight:700;font-size:16px;cursor:pointer;pointer-events:auto;border-radius:40px;transition:.18s;gap:10px;color:inherit;border:1px solid #dafaff69;background:#06334a66;height:48px;padding:0 22px;justify-content:center;white-space:nowrap}
+button{font-family:inherit;font-weight:700;font-size:16px;cursor:pointer;pointer-events:auto;border-radius:9px;transition:.18s;gap:10px;color:inherit;border:1px solid #8edcff72;background:#114567aa;height:45px;padding:0 20px;justify-content:center;white-space:nowrap}
 button:hover,button:focus-visible{background:#7dedff35;transform:translateY(-2px);border-color:white}
 #sound{width:48px;padding:0}
-main{position:absolute;left:8%;top:49%;transform:translateY(-46%);width:48%;animation:enter .5s ease-out}
+main{position:absolute;left:50%;top:50%;transform:translate(-50%,-48%);width:min(90vw,720px);padding:clamp(24px,5vh,57px) 2vw;background:#042035d9;border:2px solid #a3f7ffb3;border-radius:25px;outline:3px solid #abfaff66;outline-offset:6px;box-shadow:0 0 33px #83f7ff4f,inset 0 0 38px #68d9f938;text-align:center;animation:enter .5s ease-out}
 @keyframes enter{from{opacity:0;margin-top:10px}}
-.eyebrow{font-size:clamp(14px,1.18vw,20px);letter-spacing:2px;font-weight:600}
+.eyebrow{justify-content:center;font-size:clamp(14px,1.18vw,20px);letter-spacing:2px;font-weight:600}
 .eyebrow b{color:var(--mint);letter-spacing:3px}
 .eyebrow i,footer span{height:1em;width:1px;background:#c5f4ff66;margin:0 1em}
 .eyebrow svg{width:18px;margin-right:6px}
-h1{font-size:min(6.05vw,10.5vh);line-height:1.14;letter-spacing:.04em;margin:.25em 0 .31em;font-weight:900;text-shadow:0 4px 30px #06354944}
-h1 span{color:var(--mint)}
-p{font-size:clamp(16px,min(1.45vw,2.55vh),26px);color:#e0f5fc;line-height:1.9;letter-spacing:.02em;margin:0;max-width:26em;text-wrap:pretty}
-.actions{margin-top:4.4vh;gap:1vw}
+h1{font-size:min(5.4vw,6.8vh,56px);line-height:1.22;letter-spacing:.02em;margin:.45em 0;font-weight:900;text-shadow:0 3px 8px #00213c}
+h1 br,aside{display:none}
+p{font-size:clamp(16px,min(1.65vw,2.55vh),22px);color:#d6f6ff;line-height:1.9;letter-spacing:.02em;margin:0;text-wrap:pretty}
+.actions{margin-top:4vh;gap:1vw;justify-content:center}
 .actions button{height:clamp(52px,7.6vh,80px);font-size:clamp(17px,1.38vw,24px)}
-#primary{background:var(--mint);padding:0 1.65em;color:#053247;border:0;box-shadow:0 5px 28px #1cebd526}
-#primary:hover{background:#b4fff0}
+#primary{background:linear-gradient(#b97927,#885117);padding:0 1.4em;color:#fff;border:1px solid #ffd37b;box-shadow:0 0 14px #ffc65c44}
+#primary:hover{background:#ab6d1e}
 #primary::before{content:"";border: .42em solid transparent;border-left:.64em solid currentColor;border-right:0;margin-right:.18em}
 #primary small{font-size:.78em;border-left:1px solid #07546566;padding-left:1em;margin-left:.4em}
-#secondary{background:transparent;border:0;padding:0 1em}
+#secondary{padding:0 1em}
 #secondary::after{content:"⟶";font:24px Arial}
 #secondary:hover{color:var(--mint)}
 aside{position:absolute;left:72%;top:68%;letter-spacing:2px;border-left:1px solid #dfffffa8;padding:0 0 0 16px}
@@ -45,18 +46,13 @@ footer svg{width:19px;margin-right:8px}
 #route .on{background:var(--mint)}
 #message{position:absolute;bottom:13%;left:50%;transform:translateX(-50%);border-radius:18px;padding:14px 24px;background:#032235f5;max-width:90%;width:max-content;text-align:center}
 #message:empty,[hidden],body:not(.menu) header{display:none}
-@media(max-aspect-ratio: 6/5){
-  main{left:6%;width:60%}aside{left:75%}p{font-size:1.8vw}
-}
 @media(max-aspect-ratio: 4/5){
-  header{top:3vh}.brand{font-size:16px;gap:6px;letter-spacing:1px}.brand svg{width:36px}.brand small{font-size:6px;letter-spacing:1.25px}
+  header{padding:10px 3vw}.brand{font-size:3vw;gap:6px}.brand img{width:8vw}.brand small{font-size:1.8vw;letter-spacing:0}
   nav{gap:6px}button{padding:0 13px;font-size:13px;height:40px}#sound{width:40px}
-  .menu #interface{background:linear-gradient(#02223f80,transparent 28%,#001a33cf 55%,#031a30)}
-  main{left:7%;width:88%;top:auto;bottom:12vh;transform:none}
-  h1{font-size:min(11vw,6.9vh)}p{font-size:min(3.75vw,2.12vh)}
+  h1{font-size:8vw}h1 br{display:block}p{font-size:3.48vw}
   aside,#route{display:none}footer{font-size:12px;bottom:4vh}
   .actions{margin-top:3vh}.actions button{font-size:4vw;height:48px}
 }
 @media(max-height:550px) and (orientation:landscape){
-  footer,aside{display:none}header{top:2vh}main{top:55%;width:57%}p{font-size:3.4vh}.actions button{font-size:4vh;height:12vh}.brand{font-size:16px}.brand svg{width:36px}
+  footer,aside{display:none}header{padding:5px 3vw}main{top:57%;width:70%;padding:3vh}p{font-size:3.4vh}.actions button{font-size:4vh;height:12vh}.brand{font-size:13px}.brand img{width:32px}
 }

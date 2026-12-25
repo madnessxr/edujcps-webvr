@@ -1,6 +1,9 @@
 import * as T from './assets/three.js';
-import {ocean,dolphin,animal,animals} from './world.js';
-import {panel,ready,chart,menuPanel,net,diveHud,script,subtitle,badges} from './panels.js';
+import {ocean,dolphin,animal,animals,specimen} from './world.js';
+import {panel,ready,menuPanel,script,subtitle,badges} from './panels.js';
+import {chart,spots,diveHud,equipment,imagesReady} from './instrument.js';
+import {rescue} from './rescue.js';
+import {soundscape} from './audio.js';
 
 const $=q=>document.querySelector(q);
 const canvas=$('#ocean'), message=$('#message');
@@ -13,41 +16,44 @@ const scene=new T.Scene(), rig=new T.Group(), camera=new T.PerspectiveCamera(54,
 scene.background=new T.Color(0x034865);
 scene.add(rig);rig.add(camera);
 const water=ocean(scene);
+const stage=new T.Group(),head=new T.Group();
+rig.add(stage,head);
 const hero=dolphin(), calf=dolphin(), turtle=animal(2);
-rig.add(hero,calf,turtle);
-const menu=panel(rig,1080,644),board=panel(rig,1280,1000),hud=panel(rig,1280,124);
-const caption=panel(rig,1360,206),logos=panel(rig,900,750);
-const nets=animals.map((_,i)=>{
-  const mesh=panel(scene,600,600,false), creature=animal(i);
-  scene.add(creature);
-  return {mesh,creature};
+stage.add(hero,calf,turtle);
+const menu=panel(stage,1080,644),board=panel(stage,1536,864),hud=panel(head,1536,864);
+const prompt=panel(head,1536,864),caption=panel(stage,1360,206),logos=panel(stage,900,750);
+hud.renderOrder=12;
+const dive=rescue(scene,head),nets=dive.nets;
+const rescued=animals.map((_,i)=>{
+  const a=specimen(i);a.scale.multiplyScalar(.95);stage.add(a);a.visible=false;return a;
 });
 const s={chapter:0,mode:'loading',choice:-1};
 const inVR=()=>renderer.xr.isPresenting;
 const menuModes=['intro','ready','failed','finish'];
 const screens={
   intro:[
-    [['中華白海豚','通報挑戰'],['記住亮燈 5 秒的水域，燈熄後點選海豚的位置。','三輪分別找出 2、3、4 處，共有 30 秒作答。']],
-    [['潛水員','清理鬼網'],['點選一張鬼網游近，逐一按住 4 個黃色節點。','每個按住約 1 秒，30 秒內救出一隻生物。']]
+    [['中華白海豚','通報挑戰'],['海豚只浮現 3 秒，下潛後點選牠們出沒的水域。','三輪分別找出 2、3、4 處，共有 30 秒作答。']],
+    [['潛水員','清理鬼網'],['凝視同一張鬼網 3 秒，便會自動游近。','逐一按住 4 個發光網結，30 秒內救出一隻。']]
   ],
   ready:[
-    [['準備好','通報了嗎？'],['三輪共用 30 秒，亮燈期間暫停倒數。','記住位置，等燈熄滅才點選。']],
-    [['準備好','下潛了嗎？'],['點選鬼網游近，再逐一按住 4 個節點。','計時包括游近的時間，救出一隻就過關。']]
+    [['準備好','通報了嗎？'],['三輪共用 30 秒，海豚浮現時暫停倒數。','留意海面下的黑影，等海豚下潛才點選。']],
+    [['準備好','下潛了嗎？'],['準星對準鬼網 3 秒，再逐一按住 4 個網結。','計時包括游近的時間，救出一隻就過關。']]
   ],
   failed:[
-    [['時間到了','再試一次'],['先記住亮燈的號碼，燈熄後再點選。','每輪亮燈 5 秒，不扣作答時間。']],
-    [['時間到了','再試一次'],['先瞄準一張網，游近後再按住黃色節點。','綠色圓圈填滿後，便可移到下一個節點。']]
+    [['時間到了','再試一次'],['用島嶼位置幫助記憶，海豚下潛後再通報。','每輪浮現 3 秒，不扣作答時間。']],
+    [['時間到了','再試一次'],['凝視一張鬼網 3 秒，游近後按住發光網結。','等網結解開後，便可移到下一個。']]
   ],
   finish:[null,[['任務完成','海洋守護員'],['你完成了 9 次通報，亦救出了受困的海洋生物。','保持觀賞距離，選購永續海鮮，一起守護海洋。']]]
 };
 const buttons={intro:['開始練習','直接挑戰'],ready:['開始挑戰','再練習'],failed:['重新挑戰','返回練習'],finish:['重新開始','重溫標誌']};
 let targets=[],activeMenu,holding=null,hover=null,t=0,muted=false;
-let context,volume,voice,voiceStart,ended=false,spoken=-1,fallback=0;
+let context,volume,voice,voiceStart,ended=false,spoken=-1,fallback=0,audio;
 const tracks=['report','rescue'].map(key=>fetch(`assets/${key}.mp3`).then(r=>r.arrayBuffer()).catch(()=>null));
 let buffers;
 function unlock(){
   if(!context){
     context=new AudioContext();volume=context.createGain();volume.connect(context.destination);
+    audio=soundscape(context,volume);
     volume.gain.value=+!muted;
     buffers=tracks.map(async track=>(await track)?context.decodeAudioData(await track).catch(()=>null):null);
   }
@@ -62,6 +68,7 @@ function tone(note){
 }
 $('#sound').onclick=()=>{
   muted=!muted;unlock();volume.gain.value=+!muted;
+  s.muted=muted;repaint=0;
   $('#sound').ariaLabel=$('#sound').title=muted?'開啟聲音':'靜音';
   $('#waves').setAttribute('d',muted?'M16 9l6 6m0-6-6 6':'M16 8q4 4 0 8M19 5q7 7 0 14');
 };
@@ -74,19 +81,32 @@ function layout(){
   }
   const w=inVR()?1.52:width;
   menu.place(1.21,-.05);
-  board.place(Math.min(1.2,w*.98),-.02);
-  hud.place(Math.min(1.3,w*.96),.409);
+  s.vr=inVR();
+  s.wide=width>=1.43;
+  const height=2*Math.tan(27*Math.PI/180);
+  for(const p of [board,hud,prompt]){
+    p.place(inVR()?1.46:width*height);
+    p.scale.y=2.2*(inVR() ? .94 : Math.min(height,width*height*.79));
+  }
   caption.place(Math.min(1.45,w*.98),-.356);
   logos.place(Math.min(.73,w*.85),.128);
-  if(s.mode==='dive')arrange();
+  if(s.mode==='dive'&&s.choice>=0)approach();
 }
 window.addEventListener('resize',layout);
 function clear(){
   holding=null;hover=null;targets=[];
+  audio?.stop();drag=null;turn=0;
+  if(inVR()){
+    const dir=new T.Vector3(0,0,-1).applyQuaternion(head.quaternion);
+    stage.rotation.y=Math.atan2(-dir.x,-dir.z);
+  }else{
+    stage.rotation.y=0;camera.rotation.set(0,0,0);head.quaternion.identity();
+  }
   document.body.classList.remove('menu');
+  document.body.classList.remove('diving');
   for(const q of ['main','aside','footer'])$(q).hidden=true;
-  for(const o of [menu,board,hud,caption,logos,hero,calf,turtle])o.visible=false;
-  for(const {mesh,creature} of nets)mesh.visible=creature.visible=false;
+  for(const o of [menu,board,hud,prompt,caption,logos,hero,calf,turtle,...rescued])o.visible=false;
+  for(const {group} of nets)group.visible=false;
   rig.position.set(0,0,0);
   if(voice){voice.stop();voice=null;}
 }
@@ -98,10 +118,12 @@ function show(mode){
   activeMenu={chapter,title,lines,primary:primary+(mode==='intro'?'  ·  30 秒':''),secondary};
   menuPanel(menu,activeMenu);menu.visible=inVR();targets=[menu];
   document.body.classList.add('menu');
+  document.body.classList.toggle('surface',!s.chapter);
   $('main').hidden=$('footer').hidden=false;
   $('#chapter').textContent=chapter;
   $('h1').innerHTML=`${title[0]}<br><span>${title[1]}</span>`;
-  $('#copy').innerHTML=lines.join('<br>');
+  const desktopHelp=s.chapter===1&&mode==='intro'?'電腦或手機可左右拖動畫面，移動準星。':'';
+  $('#copy').innerHTML=[...lines,desktopHelp].filter(Boolean).join('<br>');
   $('#primary').innerHTML=primary+(mode==='intro'?'<small>30 秒</small>':'');
   $('#secondary').textContent=secondary;
   $('#route').innerHTML=`01<i class="${s.chapter?'':'on'}"></i><i class="${s.chapter?'on':''}"></i>02`;
@@ -111,51 +133,33 @@ function show(mode){
   hero.visible=calf.visible=!s.chapter;turtle.visible=!!s.chapter;
 }
 function round(){
-  const pool=Array.from({length:10},(_,i)=>i);
-  s.targets=Array.from({length:s.round+2},()=>pool.splice(Math.floor(Math.random()*pool.length),1)[0]);
-  s.flash=5;s.miss=-1;s.found=[];
+  s.targets=spots(s.round+2);
+  s.flash=3;s.miss=-1;s.found=[];
   chart(board,s,t);
-}
-function drawNet(i){
-  net(nets[i].mesh,i,s.choice===i&&!s.travel,s.found,holding?.id,s.progress);
-}
-function arrange(){
-  const w=inVR()?1.58:camera.aspect;
-  const row=w>=1.22;
-  const size=row?Math.min(1,w*.54):Math.min(.74,w*1.33);
-  nets.forEach(({mesh,creature},i)=>{
-    const x=row?i-2:[-.52,.52,0,-.52,.52][i];
-    const y=row?0:[.84,.84,-.16,-1.16,-1.16][i];
-    mesh.position.set(x*2.95*size,y*2.95*size,-8);
-    mesh.scale.setScalar(2.8*size);
-    creature.position.copy(mesh.position);creature.position.z-=.72*size;
-    creature.scale.setScalar(.79*size);
-  });
-  if(s.choice>=0)approach();
 }
 function approach(){
   const u=1-s.travel/3.2, k=u*u*(3-2*u);
-  const focus=nets[s.choice].mesh;
-  const distance=focus.scale.x*Math.max(1.5,inVR()?1:1.06/camera.aspect);
-  rig.position.copy(focus.position);rig.position.z+=distance;rig.position.multiplyScalar(k);
-  nets.forEach(({mesh,creature},i)=>{
-    if(i===s.choice)return;
-    mesh.material.opacity=Math.max(0,1-k*1.15);
-    creature.visible=k<.85;
-  });
+  const focus=nets[s.choice];
+  const distance=inVR()?3.4:Math.min(6.3,Math.max(4.1,3.2/camera.aspect));
+  const offset=inVR()||!s.wide?0:-.246*distance;
+  rig.position.set(offset,0,distance).applyQuaternion(focus.group.quaternion).add(focus.group.position).multiplyScalar(k);
+  if(!inVR()){
+    const diff=focus.yaw-s.startYaw;
+    camera.rotation.y=s.startYaw+k*Math.atan2(Math.sin(diff),Math.cos(diff));
+  }
 }
 function start(practice){
   clear();tone(430);
-  Object.assign(s,{mode:s.chapter?'dive':'map',practice,time:30,round:0,found:[],choice:-1,travel:0,progress:0});
+  audio.begin(s.chapter);
+  Object.assign(s,{mode:s.chapter?'dive':'map',practice,time:30,round:0,found:[],choice:-1,
+    focus:-1,gaze:0,travel:0,progress:0,escape:0});
   if(!s.chapter){
     board.visible=true;targets=[board];round();
   }else{
-    hud.visible=true;targets=[hud];arrange();
-    nets.forEach(({mesh,creature},i)=>{
-      mesh.material.opacity=1;
-      mesh.visible=creature.visible=true;targets.push(mesh);drawNet(i);
-    });
-    diveHud(hud,s);
+    document.body.classList.add('diving');
+    hud.visible=prompt.visible=true;targets=[hud,...nets.map(n=>n.card)];
+    nets.forEach(n=>{n.reset();n.group.updateMatrixWorld(true);});
+    diveHud(hud,s);equipment(prompt,true);
   }
 }
 function selectArea(id){
@@ -166,24 +170,30 @@ function selectArea(id){
   s.miss=-1;s.found.push(id);tone(540+s.found.length*96);
   if(s.found.length===s.targets.length){
     if(s.practice){
-      if(s.time>6){s.round=(s.round+1)%3;round();}
+      if(s.time>4){s.round=(s.round+1)%3;round();}
       else show('ready');
-    }else if(++s.round===3)narrate();
+    }else if(++s.round===3){audio.result(true);narrate();}
     else round();
   }
 }
 function swim(i){
+  tap=null;drag=null;turn=0;s.startYaw=camera.rotation.y;
+  equipment(prompt,false);repaint=0;
   s.choice=i;s.travel=3.2;targets=[hud];tone(360);
 }
 function release(){
   holding=null;
-  if(s.mode==='dive'&&s.choice>=0){
-    s.progress=0;drawNet(s.choice);
-  }
+  s.progress=0;
 }
 function act(id,source){
   if(id==null)return;
   unlock();
+  if(id==='audio')return $('#sound').click();
+  if(id==='vr'){
+    if(inVR())renderer.xr.getSession().end();
+    else $('#vr').click();
+    return;
+  }
   if(menuModes.includes(s.mode)){
     const primary=id==='primary';
     if(s.mode==='finish'){
@@ -193,8 +203,13 @@ function act(id,source){
   }else if(id==='ready')show('ready');
   else if(s.mode==='map')selectArea(id);
   else if(s.mode==='dive'){
-    if(typeof id==='string')swim(Number(id.slice(4)));
-    else if(!s.found.includes(id)){holding={source,id};s.progress=0;}
+    if(searching()&&typeof id==='string'&&id.startsWith('aim')){
+      camera.rotation.y=nets[Number(id.slice(3))].yaw;
+      return;
+    }
+    if(s.choice>=0&&!s.travel&&!holding&&Number.isInteger(id)&&!s.found.includes(id)){
+      holding={source,id};s.progress=0;
+    }
   }else if(id==='replay')narrate();
   else if(id==='skip')finishVoice();
   else if(id==='next'){
@@ -219,8 +234,8 @@ async function narrate(review=false){
   clear();s.mode='voice';ended=false;fallback=0;
   caption.visible=true;targets=[caption];s.voiceTime=0;
   if(s.chapter){
-    const a=nets[s.choice].creature;a.visible=true;
-    a.position.set(0,.067,-3.65);a.scale.setScalar(.95);
+    const a=rescued[s.choice];a.visible=true;
+    a.position.set(0,.067,-3.65);
   }else hero.visible=true;
   speak(0);
   if(review){finishVoice();return;}
@@ -239,14 +254,14 @@ function voiceTick(dt){
     if(pos>=(voice?voice.buffer.duration:[22.53,28.68][s.chapter]))finishVoice();
   }
   if(s.chapter){
-    const a=nets[s.choice].creature;
+    const a=rescued[s.choice];
     a.position.y=.30+.09*Math.sin(t*2);
     a.position.x=Math.sin(t*.75)*.31;
     a.visible=!logos.visible;
   }
 }
 
-// Desktop and XR dispatch the same actions from mesh UV coordinates.
+// The controller interacts with physical knots. Only the headset controls gaze.
 const ray=new T.Raycaster(), pointer=new T.Vector2(-2,-2);
 const controllers=[0,1].map(i=>{
   const hand=renderer.xr.getController(i);
@@ -276,16 +291,38 @@ function pick(source){
   }
   if(source){source.userData.laser.scale.z=4;source.userData.dot.position.z=-4;}
 }
+let drag=null,turn=0,tap;
+const searching=()=>s.mode==='dive'&&s.choice<0&&!inVR();
 function aim(e){
+  if(drag!==null&&searching()){
+    if(tap&&Math.abs(e.clientX-tap.start)>5)tap=null;
+    camera.rotation.y+=(e.clientX-drag)*2.4/innerWidth;drag=e.clientX;
+  }
   pointer.set(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2);
 }
+window.addEventListener('keydown',e=>{
+  if(searching()&&['ArrowLeft','ArrowRight'].includes(e.key))turn=e.key==='ArrowLeft'?1:-1;
+});
+window.addEventListener('keyup',()=>turn=0);
 canvas.onpointermove=aim;
 canvas.onpointerdown=e=>{
   if(!e.isPrimary||e.button!==0||inVR())return;
-  canvas.setPointerCapture(e.pointerId);aim(e);act(pick(null),null);
+  canvas.setPointerCapture(e.pointerId);aim(e);
+  const id=pick(null);
+  if(searching()&&(id==null||id.startsWith('aim'))){
+    drag=e.clientX;tap={start:e.clientX,id};return;
+  }
+  act(id,null);
 };
-canvas.onpointerup=canvas.onpointercancel=e=>{if(e.isPrimary)release();};
-window.addEventListener('blur',release);
+canvas.onpointerup=canvas.onpointercancel=e=>{
+  if(!e.isPrimary)return;
+  if(e.type==='pointerup'&&tap&&searching())act(tap.id,null);
+  tap=null;drag=null;release();
+};
+function interrupt(){
+  tap=null;drag=null;turn=0;release();s.gaze=0;s.focus=-1;
+}
+window.addEventListener('blur',interrupt);
 let noticeTimer;
 function notice(text){
   clearTimeout(noticeTimer);message.textContent=text;
@@ -304,6 +341,7 @@ $('#vr').onclick=async()=>{
 for(const event of ['sessionstart','sessionend'])renderer.xr.addEventListener(event,()=>{
   if(event==='sessionend'){
     camera.position.set(0,0,0);camera.quaternion.identity();camera.fov=54;
+    stage.rotation.y=0;head.position.set(0,0,0);
     for(const hand of controllers)hand.visible=false;
   }
   menu.visible=inVR()&&menuModes.includes(s.mode);
@@ -312,13 +350,18 @@ for(const event of ['sessionstart','sessionend'])renderer.xr.addEventListener(ev
 let paused=false,last=0;
 function syncPause(){
   paused=inVR()?renderer.xr.getSession()?.visibilityState!=='visible':document.hidden;
-  if(paused){release();context?.suspend();}
+  if(paused){interrupt();context?.suspend();}
   else context?.resume();
   last=0;
 }
 document.addEventListener('visibilitychange',syncPause);
 let repaint=0;
 function tick(dt){
+  if(s.mode==='escape'){
+    s.escape+=dt;
+    if(s.escape>=1.9){if(s.practice)show('ready');else narrate();}
+    return;
+  }
   if(s.mode==='map'||s.mode==='dive'){
     if(s.mode==='map'){
       if(s.miss>=0&&t>s.reset)s.miss=-1;
@@ -326,31 +369,52 @@ function tick(dt){
       if(was&&s.flash===0){tone(705);repaint=0;}
       if(!s.practice)dt=Math.max(0,dt-was);
     }
+    const previous=Math.ceil(s.time);
     s.time=Math.max(0,s.time-dt);
-    if(!s.time){show(s.practice?'ready':'failed');return;}
+    if(!s.time){
+      if(!s.practice)audio.result(false);
+      show(s.practice?'ready':'failed');return;
+    }
     if(s.mode==='dive'){
-      if(s.travel){
+      const left=Math.ceil(s.time);
+      if(left<=10&&left<previous)audio.countdown(left);
+      if(s.choice<0){
+        const focus=dive.gaze();
+        if(focus!==s.focus||focus<0)s.gaze=0;
+        else s.gaze+=dt;
+        s.focus=focus;
+        if(s.gaze>=3)swim(focus);
+      }else if(s.travel){
         s.travel=Math.max(0,s.travel-dt);
         approach();
         if(!s.travel){
-          targets=[hud,nets[s.choice].mesh];drawNet(s.choice);tone(610);
+          targets=[hud,...nets[s.choice].knots];prompt.visible=true;tone(610);
         }
       }
       if(holding){
         if(pick(holding.source)!==holding.id)release();
         else{
-          s.progress+=dt/.9;drawNet(s.choice);
+          s.progress+=dt/.9;
           if(s.progress>=1){
-            s.found.push(holding.id);tone(550+90*s.found.length);release();
-            if(s.found.length===4){if(s.practice)show('ready');else narrate();return;}
+            nets[s.choice].knots[holding.id].visible=false;
+            s.found.push(holding.id);audio.untie(s.found.length);release();
+            if(s.found.length===4){
+              s.mode='escape';targets=[];hud.visible=prompt.visible=false;
+              audio.stop();audio.escape();return;
+            }
           }
         }
       }
-      for(const [i,n] of nets.entries())n.creature.position.y=n.mesh.position.y+.05*Math.sin(t*2+i);
     }
     if(t>=repaint){
-      repaint=t+.084;
-      if(s.mode==='map')chart(board,s,t);else diveHud(hud,s);
+      repaint=t+(s.mode==='map' ? .05 : .085);
+      if(s.mode==='map')chart(board,s,t);
+      else {
+        const live=[Math.ceil(s.time),s.focus,s.gaze.toFixed(1),s.travel.toFixed(1),s.found.length,s.muted,s.vr,s.wide].join('/');
+        if(live!==hud.userData.rendered){
+          diveHud(hud,s);hud.userData.rendered=live;
+        }
+      }
     }
   }else if(s.mode==='voice')voiceTick(dt);
 }
@@ -369,22 +433,36 @@ function pose(){
   calf.scale.setScalar(scale*3.05);calf.rotation.set(.26,.56,-.23,'YXZ');
   turtle.position.copy(hero.position);turtle.scale.setScalar(scale*4.4);
 }
+function updateHead(frame,dt){
+  if(frame){
+    const viewer=frame.getViewerPose(renderer.xr.getReferenceSpace());
+    if(!viewer){interrupt();return;}
+    const {position,orientation:q}=viewer.transform;
+    head.position.copy(position);
+    head.quaternion.set(q.x,q.y,q.z,q.w);
+  }else{
+    if(searching())camera.rotation.y+=turn*dt*1.2;
+    head.quaternion.copy(camera.quaternion);
+  }
+}
 try{
-  await ready;
+  await Promise.all([ready,imagesReady]);
   badges(logos);layout();show('intro');message.textContent='';
-  renderer.setAnimationLoop(now=>{
+  renderer.setAnimationLoop((now,frame)=>{
     const dt=last?Math.max(0,(now-last)/1000):0;last=now;
     if(!paused){
       t+=dt;
+      updateHead(frame,dt);
+      rig.updateMatrixWorld(true);
       if(inVR()){
         for(const hand of controllers)if(hand.visible){
           const on=pick(hand)!=null;
           hand.userData.dot.material.color.set(on?0xffe282:0xffffff);
         }
       }else{
-        hover=pick(null);canvas.style.cursor=hover!=null?'pointer':'default';
+        hover=pick(null);canvas.style.cursor=hover!=null?'pointer':searching()?(drag===null?'grab':'grabbing'):'default';
       }
-      tick(dt);pose();water(t,rig.position);
+      tick(dt);pose();dive.draw(s,t,holding);water(t,rig.position,s,nets[s.choice]?.yaw||0);
     }
     renderer.render(scene,camera);
   });

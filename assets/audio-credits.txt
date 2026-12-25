@@ -1,0 +1,10 @@
+CC0 1.0 Universal — https://creativecommons.org/publicdomain/zero/1.0/
+
+scuba.mp3: "Under water sounds while scuba diving" by timsc
+https://freesound.org/people/timsc/sounds/274491/
+
+motor.mp3: "speed boat outboard motor medium high gear +waves splash.flac" by kyles
+https://freesound.org/people/kyles/sounds/454199/
+
+Both recordings are trimmed, gain-adjusted, downmixed and crossfaded for looping.
+This notice does not apply to the student voice recordings report.mp3 and rescue.mp3.
