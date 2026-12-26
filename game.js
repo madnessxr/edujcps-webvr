@@ -25,7 +25,7 @@ const prompt=panel(head,1536,864),caption=panel(stage,1360,206),logos=panel(stag
 hud.renderOrder=12;
 const dive=rescue(scene,head),nets=dive.nets;
 const rescued=animals.map((_,i)=>{
-  const a=specimen(i);a.scale.multiplyScalar(.95);stage.add(a);a.visible=false;return a;
+  const a=specimen(i,true);stage.add(a);a.visible=false;return a;
 });
 const s={chapter:0,mode:'loading',choice:-1};
 const inVR=()=>renderer.xr.isPresenting;
@@ -75,22 +75,42 @@ $('#sound').onclick=()=>{
 
 function layout(){
   const width=innerWidth/innerHeight;
+  if(!Number.isFinite(width)||!width)return;
   if(!inVR()){
+    const ratio=Math.min(devicePixelRatio,1.6);
+    if(renderer.getPixelRatio()!==ratio)renderer.setPixelRatio(ratio);
     renderer.setSize(innerWidth,innerHeight,false);
     camera.aspect=width;camera.updateProjectionMatrix();
   }
   const w=inVR()?1.52:width;
   menu.place(1.21,-.05);
   s.vr=inVR();
-  s.wide=width>=1.43;
+  const unit=Math.min(innerWidth/340,innerHeight/338,Math.max(1,Math.min(innerWidth,innerHeight)/560));
+  s.view=s.vr?null:{w:innerWidth/unit,h:innerHeight/unit};
   const height=2*Math.tan(27*Math.PI/180);
   for(const p of [board,hud,prompt]){
+    if(s.vr)p.resize(1536,864);
+    else {
+      const pixels=Math.min(1.7,1680/Math.max(s.view.w,s.view.h));
+      p.resize(Math.round(s.view.w*pixels),Math.round(s.view.h*pixels));
+    }
     p.place(inVR()?1.46:width*height);
-    p.scale.y=2.2*(inVR() ? .94 : Math.min(height,width*height*.79));
+    p.scale.y=2.2*(inVR() ? .94 : height);
   }
-  caption.place(Math.min(1.45,w*.98),-.356);
-  logos.place(Math.min(.73,w*.85),.128);
-  if(s.mode==='dive'&&s.choice>=0)approach();
+  caption.compact=!s.vr&&width<1.08;
+  caption.resize(...(caption.compact?[800,352]:[1360,206]));
+  caption.place(Math.min(1.45,w*.94));
+  caption.position.y=-2.2*.48+caption.scale.y/2;
+  const top=caption.position.y/2.2+caption.scale.y/4.4;
+  logos.place(Math.min(.73,w*.85,1.12*(.46-top)),(.46+top)/2);
+  for(const a of rescued)a.scale.setScalar(Math.min(.95,w*1.29));
+  if(s.mode==='voice')speak(spoken);
+  if(s.mode==='map')chart(board,s,t);
+  if(s.mode==='dive'||s.mode==='escape'){
+    if(s.choice>=0)approach();
+    equipment(prompt,s.choice<0,s);diveHud(hud,s);
+  }
+  repaint=0;
 }
 window.addEventListener('resize',layout);
 function clear(){
@@ -104,12 +124,19 @@ function clear(){
   }
   document.body.classList.remove('menu');
   document.body.classList.remove('diving');
-  for(const q of ['main','aside','footer'])$(q).hidden=true;
+  for(const q of ['main','aside','footer','#choose','#change'])$(q).hidden=true;
   for(const o of [menu,board,hud,prompt,caption,logos,hero,calf,turtle,...rescued])o.visible=false;
   for(const {group} of nets)group.visible=false;
   rig.position.set(0,0,0);
   if(voice){voice.stop();voice=null;}
 }
+function chooseMode(choosing){
+  $('#choose').hidden=!choosing;
+  $('#modeStatus').textContent='';
+  $('main').hidden=$('footer').hidden=$('#change').hidden=choosing||inVR();
+}
+$('#change').onclick=()=>chooseMode(true);
+$('#screen').onclick=()=>{unlock();chooseMode(false);};
 function show(mode){
   clear();s.mode=mode;
   const [title,lines]=screens[mode][s.chapter];
@@ -119,11 +146,11 @@ function show(mode){
   menuPanel(menu,activeMenu);menu.visible=inVR();targets=[menu];
   document.body.classList.add('menu');
   document.body.classList.toggle('surface',!s.chapter);
-  $('main').hidden=$('footer').hidden=false;
+  chooseMode(false);
   $('#chapter').textContent=chapter;
-  $('h1').innerHTML=`${title[0]}<br><span>${title[1]}</span>`;
-  const desktopHelp=s.chapter===1&&mode==='intro'?'電腦或手機可左右拖動畫面，移動準星。':'';
-  $('#copy').innerHTML=[...lines,desktopHelp].filter(Boolean).join('<br>');
+  $('main h1').innerHTML=`${title[0]}<br><span>${title[1]}</span>`;
+  const help=s.chapter&&mode!=='finish'?['左右拖動環顧，點選生物便會自動游近。','30 秒內逐一按住 4 個發光網結，每個約 1 秒。']:lines;
+  $('#copy').innerHTML=help.join('<br>');
   $('#primary').innerHTML=primary+(mode==='intro'?'<small>30 秒</small>':'');
   $('#secondary').textContent=secondary;
   $('#route').innerHTML=`01<i class="${s.chapter?'':'on'}"></i><i class="${s.chapter?'on':''}"></i>02`;
@@ -140,9 +167,8 @@ function round(){
 function approach(){
   const u=1-s.travel/3.2, k=u*u*(3-2*u);
   const focus=nets[s.choice];
-  const distance=inVR()?3.4:Math.min(6.3,Math.max(4.1,3.2/camera.aspect));
-  const offset=inVR()||!s.wide?0:-.246*distance;
-  rig.position.set(offset,0,distance).applyQuaternion(focus.group.quaternion).add(focus.group.position).multiplyScalar(k);
+  const distance=inVR()?3.4:Math.max(3.65,3.34/camera.aspect);
+  rig.position.set(0,0,distance).applyQuaternion(focus.group.quaternion).add(focus.group.position).multiplyScalar(k);
   if(!inVR()){
     const diff=focus.yaw-s.startYaw;
     camera.rotation.y=s.startYaw+k*Math.atan2(Math.sin(diff),Math.cos(diff));
@@ -158,14 +184,15 @@ function start(practice){
   }else{
     document.body.classList.add('diving');
     hud.visible=prompt.visible=true;targets=[hud,...nets.map(n=>n.card)];
+    if(!s.vr&&camera.aspect<1)camera.rotation.y=nets[2].yaw;
     nets.forEach(n=>{n.reset();n.group.updateMatrixWorld(true);});
-    diveHud(hud,s);equipment(prompt,true);
+    diveHud(hud,s);equipment(prompt,true,s);
   }
 }
 function selectArea(id){
   if(s.flash>0||s.found.includes(id))return;
   if(!s.targets.includes(id)){
-    s.miss=id;s.reset=t+.55;tone(142);return;
+    s.miss=id;s.reset=t+.55;audio.wrong();repaint=0;return;
   }
   s.miss=-1;s.found.push(id);tone(540+s.found.length*96);
   if(s.found.length===s.targets.length){
@@ -178,7 +205,7 @@ function selectArea(id){
 }
 function swim(i){
   tap=null;drag=null;turn=0;s.startYaw=camera.rotation.y;
-  equipment(prompt,false);repaint=0;
+  equipment(prompt,false,s);repaint=0;
   s.choice=i;s.travel=3.2;targets=[hud];tone(360);
 }
 function release(){
@@ -191,7 +218,6 @@ function act(id,source){
   if(id==='audio')return $('#sound').click();
   if(id==='vr'){
     if(inVR())renderer.xr.getSession().end();
-    else $('#vr').click();
     return;
   }
   if(menuModes.includes(s.mode)){
@@ -204,7 +230,7 @@ function act(id,source){
   else if(s.mode==='map')selectArea(id);
   else if(s.mode==='dive'){
     if(searching()&&typeof id==='string'&&id.startsWith('aim')){
-      camera.rotation.y=nets[Number(id.slice(3))].yaw;
+      swim(Number(id.slice(3)));
       return;
     }
     if(s.choice>=0&&!s.travel&&!holding&&Number.isInteger(id)&&!s.found.includes(id)){
@@ -256,7 +282,6 @@ function voiceTick(dt){
   if(s.chapter){
     const a=rescued[s.choice];
     a.position.y=.30+.09*Math.sin(t*2);
-    a.position.x=Math.sin(t*.75)*.31;
     a.visible=!logos.visible;
   }
 }
@@ -295,7 +320,7 @@ let drag=null,turn=0,tap;
 const searching=()=>s.mode==='dive'&&s.choice<0&&!inVR();
 function aim(e){
   if(drag!==null&&searching()){
-    if(tap&&Math.abs(e.clientX-tap.start)>5)tap=null;
+    if(tap&&Math.hypot(e.clientX-tap.start,e.clientY-tap.y)>7)tap=null;
     camera.rotation.y+=(e.clientX-drag)*2.4/innerWidth;drag=e.clientX;
   }
   pointer.set(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2);
@@ -305,12 +330,13 @@ window.addEventListener('keydown',e=>{
 });
 window.addEventListener('keyup',()=>turn=0);
 canvas.onpointermove=aim;
+canvas.oncontextmenu=e=>e.preventDefault();
 canvas.onpointerdown=e=>{
   if(!e.isPrimary||e.button!==0||inVR())return;
   canvas.setPointerCapture(e.pointerId);aim(e);
   const id=pick(null);
   if(searching()&&(id==null||id.startsWith('aim'))){
-    drag=e.clientX;tap={start:e.clientX,id};return;
+    drag=e.clientX;tap={start:e.clientX,y:e.clientY,id};return;
   }
   act(id,null);
 };
@@ -323,29 +349,41 @@ function interrupt(){
   tap=null;drag=null;turn=0;release();s.gaze=0;s.focus=-1;
 }
 window.addEventListener('blur',interrupt);
-let noticeTimer;
-function notice(text){
-  clearTimeout(noticeTimer);message.textContent=text;
-  noticeTimer=setTimeout(()=>message.textContent='',5800);
+// Check support ahead of the click so requestSession retains the user gesture.
+let vrSupported;
+function checkVR(){
+  vrSupported=undefined;
+  navigator.xr?.isSessionSupported('immersive-vr').then(ok=>vrSupported=ok).catch(()=>{});
 }
+checkVR();
+navigator.xr?.addEventListener('devicechange',checkVR);
 $('#vr').onclick=async()=>{
   unlock();
-  if(!isSecureContext)return notice('VR 需要受信任的 HTTPS 網址或 localhost。');
-  if(!navigator.xr)return notice('請在支援 WebXR 的頭戴裝置瀏覽器開啟此頁。');
+  const status=$('#modeStatus');
+  if(!isSecureContext){status.textContent='VR 需要 HTTPS 網址，亦可選擇螢幕模式。';return;}
+  if(!navigator.xr||vrSupported===false){status.textContent='未偵測到支援 WebXR 的頭戴裝置，請選擇螢幕模式。';return;}
+  $('#screen').disabled=$('#vr').disabled=true;
+  status.textContent='請在頭戴裝置中確認進入 VR。';
+  let session;
   try{
-    const session=await navigator.xr.requestSession('immersive-vr');
+    session=await navigator.xr.requestSession('immersive-vr');
     session.addEventListener('visibilitychange',syncPause);
     await renderer.xr.setSession(session);
-  }catch(e){notice(`未能啟動 VR，請確認頭戴裝置與權限。${e.name}`);}
+  }catch(e){
+    if(session)await session.end().catch(()=>{});
+    status.textContent='未能啟動 VR，請檢查頭戴裝置及權限，或選擇螢幕模式。';
+  }finally{$('#screen').disabled=$('#vr').disabled=false;}
 };
 for(const event of ['sessionstart','sessionend'])renderer.xr.addEventListener(event,()=>{
   if(event==='sessionend'){
     camera.position.set(0,0,0);camera.quaternion.identity();camera.fov=54;
     stage.rotation.y=0;head.position.set(0,0,0);
+    s.startYaw=0;
     for(const hand of controllers)hand.visible=false;
   }
   menu.visible=inVR()&&menuModes.includes(s.mode);
-  release();layout();syncPause();
+  if(menuModes.includes(s.mode))chooseMode(!inVR());
+  interrupt();layout();syncPause();
 });
 let paused=false,last=0;
 function syncPause(){
@@ -378,7 +416,7 @@ function tick(dt){
     if(s.mode==='dive'){
       const left=Math.ceil(s.time);
       if(left<=10&&left<previous)audio.countdown(left);
-      if(s.choice<0){
+      if(s.choice<0&&s.vr){
         const focus=dive.gaze();
         if(focus!==s.focus||focus<0)s.gaze=0;
         else s.gaze+=dt;
@@ -410,7 +448,7 @@ function tick(dt){
       repaint=t+(s.mode==='map' ? .05 : .085);
       if(s.mode==='map')chart(board,s,t);
       else {
-        const live=[Math.ceil(s.time),s.focus,s.gaze.toFixed(1),s.travel.toFixed(1),s.found.length,s.muted,s.vr,s.wide].join('/');
+        const live=[Math.ceil(s.time),s.focus,s.gaze.toFixed(1),s.travel.toFixed(1),s.found.length,s.muted,s.vr,s.practice].join('/');
         if(live!==hud.userData.rendered){
           diveHud(hud,s);hud.userData.rendered=live;
         }
@@ -447,7 +485,7 @@ function updateHead(frame,dt){
 }
 try{
   await Promise.all([ready,imagesReady]);
-  badges(logos);layout();show('intro');message.textContent='';
+  badges(logos);layout();show('intro');chooseMode(true);message.textContent='';
   renderer.setAnimationLoop((now,frame)=>{
     const dt=last?Math.max(0,(now-last)/1000):0;last=now;
     if(!paused){

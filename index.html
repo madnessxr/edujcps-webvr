@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-HK">
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>海洋守護隊 · 大嶼山海域</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="style.css">
@@ -15,9 +15,24 @@
     </div>
     <nav>
       <button id="sound" aria-label="靜音" title="靜音"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3z"/><path id="waves" d="M16 8q4 4 0 8M19 5q7 7 0 14"/></svg></button>
-      <button id="vr"><svg viewBox="0 0 24 24"><path d="M5 5h14q3 0 3 3v8q0 3-3 3h-2q-2 0-3-2l-1-2h-2l-1 2q-1 2-3 2H5q-3 0-3-3V8q0-3 3-3Z"/><path d="M7 10v2m10-2v2"/></svg>進入 VR</button>
+      <button id="change" hidden>切換模式</button>
     </nav>
   </header>
+  <section id="choose" hidden aria-labelledby="modeTitle">
+    <h1 id="modeTitle">海洋守護隊</h1>
+    <p>選擇遊玩模式</p>
+    <div class="modes">
+      <button id="screen">
+        <svg viewBox="0 0 48 40" aria-hidden="true"><rect x="2" y="3" width="36" height="25" rx="3"/><path d="M18 28v7M10 35h15"/><rect x="28" y="13" width="17" height="24" rx="3" fill="#0a3047"/><path d="M35 33h3"/></svg>
+        <span>螢幕模式<small>電腦、手機或平板電腦</small></span>
+      </button>
+      <button id="vr">
+        <svg viewBox="0 0 48 40" aria-hidden="true"><path d="M8 8h32q4 0 5 5l1 14q0 6-6 6h-6q-4 0-6-5l-1-2h-6l-1 2q-2 5-6 5H8q-6 0-6-6l1-14q1-5 5-5Z"/><circle cx="14" cy="20" r="4"/><circle cx="34" cy="20" r="4"/></svg>
+        <span>VR 模式<small>Quest 或其他 WebXR 頭盔</small></span>
+      </button>
+    </div>
+    <p id="modeStatus" role="status"></p>
+  </section>
   <main hidden>
     <div class="eyebrow"><b id="chapter"></b><i></i><svg viewBox="0 0 24 24"><path d="M20 10q0 5-8 12Q4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.6"/></svg>大嶼山海域</div>
     <h1></h1>
@@ -26,7 +41,7 @@
   </main>
   <aside hidden><span></span><b></b><em></em></aside>
   <footer hidden>
-    <div><svg viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="7"/><path d="M12 6v4"/></svg>滑鼠或觸控<span></span><svg viewBox="0 0 24 24"><ellipse cx="12" cy="7" rx="9" ry="5"/><path d="M8 12l1 7q1 4 6 2l2-10M10 7h4"/></svg>VR 控制器扳機鍵</div>
+    <div>螢幕模式　｜　滑鼠或觸控</div>
     <div id="route"></div>
   </footer>
   <div id="message" role="status">正在載入海域…</div>

@@ -6,14 +6,15 @@ export const imagesReady=Promise.all(['bay.jpg','dolphin.png','ferry.png','crest
 }));
 const white='#f4fcff',ice='#8beeff',aqua='#72ffff',amber='#ffc16c',navy='#082334da';
 const tau=2*Math.PI;
-function begin(p){
+function begin(p,view){
   const c=p.paint();
-  c.save();c.scale(c.canvas.width/1024,c.canvas.height/576);
+  p.design=view||{w:1024,h:576};
+  c.save();c.scale(c.canvas.width/p.design.w,c.canvas.height/p.design.h);
   return c;
 }
 function zone(p,id,x,y,w,h){
   const {width,height}=p.material.map.image;
-  p.zones.push({id,cx:x*width/1024,cy:y*height/576,a:w*width/1024,b:h*height/576});
+  p.zones.push({id,cx:x*width/p.design.w,cy:y*height/p.design.h,a:w*width/p.design.w,b:h*height/p.design.h});
 }
 function label(c,str,x,y,size=16,color=white,align='center',weight=700){
   c.fillStyle=color;c.textAlign=align;c.textBaseline='middle';
@@ -135,14 +136,55 @@ function dolphin(c,id,f){
   c.shadowColor='#c9fbff';c.shadowBlur=5;
   c.drawImage(art.dolphin,-24,-14,49,28);c.restore();
 }
+// Keep the same area IDs on rotation, with all ten targets on open water.
+const verticalAreas=[[.20,.32],[.70,.345],[.86,.46],[.30,.456],[.54,.53],
+  [.80,.62],[.87,.765],[.17,.65],[.39,.755],[.59,.835]];
+function screenBar(c,p,s,title,count){
+  const {w,h}=s.view,small=w<590,cy=h<420?24:31;
+  plate(c,0,0,w,cy*2,0,'#7dd6ed99','#052338ed');
+  let x=14;
+  if(!small){
+    c.drawImage(art.crest,17,cy-18,29,36);
+    x=56;
+  }
+  label(c,title,x,cy,small?16:19,white,'left');
+  const urgent=s.time<=10?'#ffaf86':ice;
+  icon(c,'time',w-116,cy,urgent);
+  label(c,`${Math.ceil(s.time)} 秒`,w-81,cy,16,urgent);
+  line(c,w-49,cy-12,w-49,cy+12,'#7dd6ed80');
+  icon(c,'sound',w-24,cy);
+  if(s.muted)line(c,w-35,cy-11,w-13,cy+11,'#ffae85',3);
+  zone(p,'audio',w-24,cy,48,cy*2);
+  if(count)label(c,count,w-180,cy,small?15:17,amber);
+  if(s.practice){
+    const y=cy*2+9;
+    plate(c,12,y,96,36,18);label(c,'結束練習',60,y+18,14);
+    zone(p,'ready',60,y+18,102,44);
+  }
+}
+function hintBar(c,w,y,hint,col=white){
+  const width=Math.min(w-24,hint.length*16+48);
+  plate(c,(w-width)/2,y-20,width,40,20,'#91e6f9ac');
+  label(c,hint,w/2,y,Math.min(16,(width-20)/hint.length),col);
+}
 export function chart(p,s,t){
-  const c=begin(p),watch=s.flash>0;
-  c.drawImage(art.bay,0,0,1024,576);
-  vessels(c,t);
-  areas.forEach(([x,y],i)=>{
+  const c=begin(p,s.view),watch=s.flash>0;
+  const {w,h}=p.design,portrait=w/h<1.22;
+  const zoom=Math.max(w/1024,h/576);
+  c.save();
+  c.translate((w-1024*zoom)*.64,(h-576*zoom)*.26);
+  c.scale(zoom,zoom);
+  c.drawImage(art.bay,0,0,1024,576);vessels(c,t);
+  c.restore();
+  const points=portrait?verticalAreas:areas;
+  const bottom=h-(h<470?76:112);
+  points.forEach(([px,py],i)=>{
+    const x=portrait?px*w:px*w/1024;
+    const y=portrait?py*h-Math.max(0,.835*h-bottom)*(py-.32)/.515:py*h/576;
     const lit=watch&&s.targets.includes(i),ok=s.found.includes(i),bad=s.miss===i;
-    const r=19+y*.038;
-    c.save();c.translate(x,y);c.rotate((x-512)*.00039);c.scale(1,.47+y*.00035);
+    const scale=portrait?Math.min(1.1,w/440,h/585):Math.min(1,w/1024,h/576);
+    const r=Math.max(17,(19+y/h*22)*scale);
+    c.save();c.translate(x,y);c.rotate((x-w/2)*.00039);c.scale(1,.47+y/h*.2);
     const ring=c.createRadialGradient(0,0,3,0,0,r);
     ring.addColorStop(0,'#c1faff28');ring.addColorStop(.71,'#baf4ff4d');ring.addColorStop(1,'#ddffffab');
     c.fillStyle=ring;c.beginPath();c.arc(0,0,r,0,tau);c.fill();arc(c,0,0,r,'#e1ffffdc',1.3);
@@ -155,11 +197,22 @@ export function chart(p,s,t){
     }
     c.restore();
     c.save();c.translate(x,y);
-    if(lit)dolphin(c,i,1-s.flash/3);
+    if(lit){c.scale(scale,scale);dolphin(c,i,1-s.flash/3);}
     if(ok||bad)label(c,ok?'✓':'×',0,0,28,ok?aqua:'#ffad8c');
     c.restore();
-    zone(p,i,x,y,2*r+20,2*r+10);
+    zone(p,i,x,y,2*r+Math.min(20,scale*20),2*r+10);
   });
+  if(s.view){
+    const round=s.practice?'練習':`${s.round+1}/3`;
+    screenBar(c,p,s,w<590?`通報 · ${round}`:`中華白海豚通報挑戰　${round}`,
+      `${w<590?'':'已通報 '}${s.found.length} / ${s.targets.length}`);
+    const hint=watch?`記住海豚的位置，${Math.ceil(s.flash)} 秒後下潛`:
+      s.miss>=0?'這裏沒有海豚，請再試試！':'點選海豚剛才出沒的水域';
+    hintBar(c,w,h-(h<470?32:61),hint,s.miss>=0?'#ffbd9d':white);
+    if(h>=470)label(c,w<520?'大嶼山海域　·　大澳、龍鼓洲、沙洲及大小磨刀洲':
+      '大澳對出　·　龍鼓洲與爛角咀之間　·　沙洲及龍鼓洲一帶　·　大小磨刀洲附近',w/2,h-22,13);
+    c.restore();return;
+  }
   reticle(c,512,288,27,watch?1-s.flash/3:s.time/30);
   const round=s.practice?'練習':`關卡 ${s.round+1}/3`;
   label(c,`中華白海豚通報大挑戰｜${round}（尋找 ${s.targets.length} 個出沒處）`,512,24,18);
@@ -169,7 +222,7 @@ export function chart(p,s,t){
   label(c,`尋獲: ${s.found.length}/${s.targets.length}`,96,118,15);
   plate(c,780,61,218,31,16);
   label(c,'通報大嶼山海域海豚蹤跡',889,77,15);
-  control(c,p,'vr',901,102,97,s.vr?'離開 VR':'VR 模式','vr');
+  control(c,p,'vr',901,102,97,'離開 VR','vr');
   control(c,p,'audio',845,141,153,s.muted?'船隻航行聲關閉':'船隻航行聲開啟','sound');
   if(s.practice)control(c,p,'ready',27,142,110,'結束練習');
   const hint=watch?`提示：海豚在海面出現 3 秒後會下潛，請記住位置！`:
@@ -179,7 +232,7 @@ export function chart(p,s,t){
   school(c,true);c.restore();
 }
 
-export function frameCard(p,i,active){
+export function frameCard(p,i,active,vr){
   const c=p.paint(),col=active?'#ffcf6a':'#9ef5ff';
   const names=['鯨鯊 (Whale Shark)','石斑魚 (Grouper)','海龜 (Sea Turtle)','魟魚 (Stingray)','鯊魚 (Shark)'];
   c.save();c.scale(2,2);
@@ -196,14 +249,23 @@ export function frameCard(p,i,active){
   plate(c,17,12,166,57,6,col);
   label(c,`[ ${[5,2,1,3,4][i]} ] ${names[i]}`,100,28,14);
   plate(c,58,41,85,22,6,amber,'#98672cdd');
-  label(c,'◎  凝視拯救',100,52,11);
+  label(c,vr?'◎  凝視拯救':'點選救援',100,52,11);
   label(c,'⊕',39,51,19,'#ff846f');label(c,'✂',161,51,19,ice);
   c.restore();
 }
 
 // Static visor and hand art are separate from the live timer and aim indicator.
-export function equipment(p,select){
-  const c=begin(p);
+export function equipment(p,select,s){
+  const c=begin(p,s.view);
+  if(s.view){
+    const {w,h}=s.view;
+    const size=Math.min(w*.26,h*.39);
+    if(select&&w>720){
+      c.drawImage(art.glove,0,h-size*.56,size,size*.56);
+      c.drawImage(art.torch,w-size,h-size*.66,size,size*.66);
+    }else if(!select&&w>560)c.drawImage(art.shears,w-size,h-size*.49,size,size*.67);
+    c.restore();return;
+  }
   c.drawImage(select?art.visor:art.glass,0,0,1024,576);
   if(select){
     c.drawImage(art.glove,165,438,253,141);
@@ -238,11 +300,29 @@ export function equipment(p,select){
   c.restore();
 }
 export function diveHud(p,s){
-  const c=begin(p),sec=Math.ceil(s.time),urgent=sec<=10;
+  const c=begin(p,s.view),sec=Math.ceil(s.time),urgent=sec<=10;
+  if(s.view){
+    const {w,h}=s.view,select=s.choice<0;
+    screenBar(c,p,s,select?'選擇一隻生物救援':'鬼網救援',select?'':`${w<590?'':'已解開 '}${s.found.length} / 4`);
+    if(select){
+      const dx=Math.min((w-20)/5,94),y=h-36;
+      plate(c,w/2-dx*2.5,y-24,dx*5,48,15);
+      ['海龜','石斑魚','魟魚','鯊魚','鯨鯊'].forEach((name,j)=>{
+        const x=w/2+(j-2)*dx;
+        if(j)line(c,x-dx/2,y-11,x-dx/2,y+11,'#86dbf580');
+        label(c,name,x,y,16,ice);
+        zone(p,'aim'+[2,1,3,4,0][j],x,y,dx,48);
+      });
+      label(c,'左右拖動環顧，點選生物或名稱游近',w/2,y-44,15);
+    }else{
+      hintBar(c,w,h-37,s.travel?'正在游近…':'逐一按住發光網結約 1 秒');
+    }
+    c.restore();return;
+  }
   if(s.choice<0){
     plate(c,374,503,276,83,17);
     label(c,`倒數計時：00:${String(sec).padStart(2,'0')}`,512,525,20,urgent?'#ff8663':amber);
-    label(c,s.vr?'轉頭環顧四周，選擇一隻生物':'左右拖動環顧，或點選生物對準',512,553,14,ice);
+    label(c,'轉頭環顧四周，選擇一隻生物',512,553,14,ice);
     if(s.focus>=0){
       plate(c,436,333,152,53,10);
       label(c,`凝視中 ${s.gaze.toFixed(1)} 秒`,512,349,15);
@@ -250,12 +330,6 @@ export function diveHud(p,s){
     }
     if(s.practice)control(c,p,'ready',64,78,107,'結束練習');
   }else{
-    if(!s.vr&&s.wide){
-      reticle(c,512,288,49,s.travel?1-s.travel/3.2:s.time/30);
-      label(c,'瞄準網結',400,221,16);line(c,437,221,497,273,white,1);
-      label(c,s.travel?'前進救援':`剩餘 ${sec} 秒`,512,352,15);
-      label(c,s.travel?'自動游近':'按住解結',512,372,14,aqua);
-    }
     plate(c,15,70,178,51,7,urgent?'#ff8266':'#9be3f3');
     icon(c,'time',36,95,urgent?'#ff8663':ice);
     label(c,`剩餘時間: ${sec} 秒`,117,95,16,urgent?'#ff9a6a':white);
@@ -263,7 +337,7 @@ export function diveHud(p,s){
     label(c,s.travel?'正在游近…':`已解開: ${s.found.length} / 4`,104,148,16);
     if(urgent){plate(c,15,172,149,26,5);label(c,'⚠ 最後 10 秒倒數中！',89,185,12,'#ff9765');}
     if(s.practice)control(c,p,'ready',15,205,104,'結束練習');
-    control(c,p,'vr',741,12,103,s.vr?'離開 VR':'VR 360','vr',true);
+    control(c,p,'vr',741,12,103,'離開 VR','vr',true);
     control(c,p,'audio',850,12,164,s.muted?'潛水音效關閉':'潛水呼吸及水下音效','sound',true);
   }
   c.restore();

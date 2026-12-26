@@ -14,6 +14,12 @@ export function panel(parent,w,h,overlay=true){
   parent.add(mesh);mesh.renderOrder=overlay?10:1;
   const ctx=canvas.getContext('2d');
   mesh.zones=[];
+  mesh.resize=(width,height)=>{
+    if(width===w&&height===h)return;
+    tex.dispose();
+    canvas.width=w=width;canvas.height=h=height;
+    tex.needsUpdate=true;
+  };
   mesh.paint=()=>{
     mesh.zones=[];ctx.clearRect(0,0,w,h);tex.needsUpdate=true;
     return ctx;
@@ -65,14 +71,30 @@ export const script=[
 ];
 export function subtitle(p,chapter,index,ended){
   const c=p.paint();
-  box(c,0,0,1360,206,'#021c31f2',36);
   const line=script[chapter][index][1];
+  const warning=chapter?'真實海域切勿自行潛水拆網，請交由專業人員處理。':'遇到擱淺鯨豚請致電 1823，正常觀賞時請保持距離。';
+  if(p.compact){
+    box(c,0,0,800,352,'#021c31f2',36);
+    const split=line.length>17?Math.ceil(line.length/2):line.length;
+    text(c,line.slice(0,split),400,split===line.length?77:50,42);
+    if(split<line.length)text(c,line.slice(split),400,106,42);
+    if(ended){
+      button(p,c,'replay',208,240,328,106,'再聽一次',false);
+      button(p,c,'next',586,240,348,106,chapter?'完成任務':'下一個任務');
+    }else{
+      const [first,second]=warning.split('，');
+      text(c,first,400,170,32,mint);text(c,second,400,211,32,mint);
+      button(p,c,'skip',400,287,260,96,'跳過',false);
+    }
+    return;
+  }
+  box(c,0,0,1360,206,'#021c31f2',36);
   text(c,line,680,58,Math.min(52,1280/line.length));
   if(ended){
     button(p,c,'replay',400,146,335,78,'再聽一次',false);
     button(p,c,'next',914,146,445,78,chapter?'完成任務':'下一個任務');
   }else{
-    text(c,chapter?'真實海域切勿自行潛水拆網，請交由專業人員處理。':'遇到擱淺鯨豚請致電 1823，正常觀賞時請保持距離。',565,145,32,mint);
+    text(c,warning,565,145,32,mint);
     button(p,c,'skip',1216,144,184,71,'跳過',false);
   }
 }

@@ -99,6 +99,9 @@ export function dolphin(){
 }
 
 export const animals=['鯨鯊','石斑魚','海龜','魟魚','鯊魚'];
+// Local head direction of each photo (positive Y points up). The approach
+// switches the turtle to a close-up taken from the other side.
+const headings=[[-1,.05],[-1,-.09],[1,.46],[1,-.34],[-1,.04],[-1,.46]];
 const photoFiles=['','grouper','turtle','ray','shark','hawksbill'];
 const photos=photoFiles.map(file=>{
   if(!file)return null;
@@ -107,8 +110,13 @@ const photos=photoFiles.map(file=>{
 // Project the supplied photographic silhouettes onto a curved surface. The
 // front of the net passes in front of the body; its back is occluded by it.
 export function specimen(i,near=false){
-  if(!i)return animal(0);
   const index=i===2&&near?5:i;
+  const heading=new T.Vector3(...headings[index],0).normalize();
+  if(!i){
+    const whale=animal(0);
+    whale.userData.heading=new T.Vector3(-1,0,0).applyQuaternion(whale.quaternion);
+    return whale;
+  }
   const aspect=[1,1.89,1.49,1.92,1.95,1.6][index];
   const geometry=new T.PlaneGeometry(2.3,2.3/aspect,32,20);
   const pos=geometry.attributes.position;
@@ -119,12 +127,16 @@ export function specimen(i,near=false){
   const material=new T.MeshBasicMaterial({map:photos[index],alphaTest:.36,side:T.DoubleSide,fog:false});
   material.onBeforeCompile=shader=>{
     shader.uniforms.seconds=clock;
-    shader.vertexShader='uniform float seconds;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+    shader.uniforms.forward={value:Math.sign(heading.x)};
+    shader.vertexShader='uniform float forward;uniform float seconds;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
-      transformed.z+=.12*pow(max(0.,position.x),2.)*sin(seconds*3.+position.x*2.);
-      transformed.y+=.032*sin(seconds*2.-position.x*2.8);`);
+      float tail=-position.x*forward;
+      transformed.z+=.12*pow(max(0.,tail),2.)*sin(seconds*3.-tail*2.);
+      transformed.y+=.032*sin(seconds*2.-tail*2.8);`);
   };
-  return new T.Mesh(geometry,material);
+  const body=new T.Mesh(geometry,material);
+  body.userData.heading=heading;
+  return body;
 }
 function turtleSkin(){
   const mat=plain(0x8b9467);

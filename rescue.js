@@ -85,7 +85,7 @@ function makeNet(scene,i){
   card.renderOrder=6;
   card.scale.set(3,3.3,1);card.position.y=.53;
   card.pick=()=>`aim${i}`;
-  let lit;
+  let lit,cardVR;
   const knots=[];
   for(const x of [-1,1])for(const y of [1,-1]){
     const node=new T.Mesh(sphere,invisible);
@@ -114,8 +114,8 @@ function makeNet(scene,i){
     if(!group.visible)return;
     const escape=s.escape,selected=s.choice===i;
     card.visible=!selected;
-    if(!selected&&lit!==(s.focus===i)){
-      lit=s.focus===i;frameCard(card,i,lit);
+    if(!selected&&(lit!==(s.focus===i)||cardVR!==s.vr)){
+      lit=s.focus===i;cardVR=s.vr;frameCard(card,i,lit,cardVR);
     }
     const f=selected?1-s.travel/3.2:0;
     for(const n of knots)n.visible=selected&&!s.found.includes(n.userData.index);
@@ -130,7 +130,8 @@ function makeNet(scene,i){
         const dir=k?1:-1;
         side.position.set(dir*1.9*f,-3*f*f,0);side.rotation.z=-dir*f*.7;
       });
-      body.position.set(-f*f*6,.69*f,-f*1.6);
+      // Both the direction and the animal live in the net's local frame.
+      body.position.addScaledVector(body.userData.heading,6*f*(.25+.75*f));
     }
     for(const node of knots)
       node.userData.light.scale.setScalar(2.65+.4*Math.sin(t*4+node.userData.index));
@@ -198,9 +199,16 @@ export function rescue(scene,head){
     return targets.indexOf(ray.intersectObjects(targets,false)[0]?.object);
   }
   function draw(s,t,holding){
-    for(const n of nets)n.animate(t,s);
+    for(const n of nets){
+      n.animate(t,s);
+      if(!n.group.visible||!n.card.visible)continue;
+      // Fade labels as their centres leave the screen during a swipe.
+      const edge=s.view?Math.atan(.51*s.view.w/s.view.h):Math.PI;
+      const angle=head.quaternion.angleTo(n.group.quaternion);
+      n.card.material.opacity=s.vr?1:T.MathUtils.smoothstep(edge-angle,-.02,.12);
+    }
     rise(t,nets);
-    if(s.mode==='dive'&&s.choice<0)gauge(aim,s.gaze/3,s.focus>=0?3.65:1.4);
+    if(s.vr&&s.mode==='dive'&&s.choice<0)gauge(aim,s.gaze/3,s.focus>=0?3.65:1.4);
     else if(holding)gauge(nets[s.choice].knots[holding.id],s.progress,4.35);
     else gauge(null);
   }

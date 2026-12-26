@@ -47,6 +47,12 @@ export function soundscape(ctx,bus){
   }
   return {
     begin,stop,result,
+    wrong(){
+      // Two falling notes stay audible over the boat, even on phone speakers.
+      cue(520,360,0,.24,.21,'triangle');
+      cue(350,225,.15,.35,.22,'triangle');
+      cue(700,450,.15,.24,.049,'sine');
+    },
     countdown(seconds){
       const hz=seconds<=3?1010:680;
       cue(hz,hz*.83,0,.18,.108,'triangle');
