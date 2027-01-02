@@ -1,7 +1,18 @@
 import * as T from './assets/three.js';
 
 const loader = new T.TextureLoader();
-const light = loader.load('assets/light.jpg');
+const light = new T.Texture();
+const sea=new T.Texture(),reefPhoto=new T.Texture(),wreckPhoto=new T.Texture();
+for(const map of [sea,reefPhoto,wreckPhoto])map.colorSpace=T.SRGBColorSpace;
+function loadInto(texture,file){
+  return loader.loadAsync('assets/'+file).then(source=>{
+    texture.image=source.image;texture.needsUpdate=true;
+  });
+}
+let oceanReady;
+export function loadOcean(){
+  return oceanReady??=Promise.all([loadInto(light,'light.webp'),loadInto(sea,'sea.webp')]);
+}
 light.wrapS = light.wrapT = T.RepeatWrapping;
 const clock = { value: 0 };
 const plain = color => new T.MeshPhongMaterial({color, specular:0x223447, shininess:38});
@@ -40,34 +51,22 @@ function loft(root,mat,rows,axis='x',steps=48) {
   g.setIndex(tri); g.computeVertexNormals();
   return part(root,g,mat);
 }
-function skin(color,pattern=0) {
+function dolphinSkin(color) {
   const m=plain(color);
-  m.customProgramCacheKey=()=>`skin${pattern}`;
   m.onBeforeCompile=s=>{
     s.uniforms.sun={value:light}; s.uniforms.seconds=clock;
     s.vertexShader='uniform float seconds; varying vec3 pos;\n'+s.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
       pos=position;
-      ${pattern===3?'':`transformed.${pattern===2?'z':'y'}+=.16*pow(max(position.x-.3,0.),2.)*sin(seconds*2.3-position.x*1.6);`}`);
+      transformed.y+=.16*pow(max(position.x-.3,0.),2.)*sin(seconds*2.3-position.x*1.6);`);
     s.fragmentShader='uniform sampler2D sun; uniform float seconds; varying vec3 pos;\n'+s.fragmentShader.replace('#include <color_fragment>',`
       #include <color_fragment>
       float top=smoothstep(-.22,.27,pos.y);
-      ${pattern===1?`diffuseColor.rgb=mix(vec3(1.,.84,.82),diffuseColor.rgb,smoothstep(-.23,.025,pos.y));
-      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.83,.53,.60),top*.72);` : ''}
-      ${pattern===2?`vec2 cell=fract(pos.xy*12.+sin(pos.yx*12.)*.14)-.5;
-      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.76,.88,.84),1.-smoothstep(.08,.17,length(cell)));`:''}
-      ${pattern===3?`vec2 p=pos.xz*vec2(2.9,2.35);
-      vec2 spacing=vec2(1.,1.732);
-      vec2 a=mod(p,spacing)-spacing*.5, b=mod(p+spacing*.5,spacing)-spacing*.5;
-      vec2 tile=dot(a,a)<dot(b,b)?a:b;
-      float edge=max(abs(tile.x),dot(abs(tile),vec2(.5,.866)));
-      float stripe=sin(atan(tile.y,tile.x)*11.+sin(p.x*17.))*sin(p.y*31.+cos(p.x*24.));
-      diffuseColor.rgb=mix(vec3(.061,.058,.021),vec3(.36,.21,.052),.31+edge+.19*stripe);
-      diffuseColor.rgb*=1.-.7*smoothstep(.445,.47,edge);
-      diffuseColor.rgb+=vec3(.38,.24,.11)*smoothstep(.48,.50,edge);`:''}
+      diffuseColor.rgb=mix(vec3(1.,.84,.82),diffuseColor.rgb,smoothstep(-.23,.025,pos.y));
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.83,.53,.60),top*.72);
       vec2 uv=pos.xz*.57+vec2(pos.y*.23,pos.y*.41)+seconds*vec2(.025,.034);
       float glint=texture2D(sun,uv).r;
-      diffuseColor.rgb+=vec3(.54,.82,.88)*glint*top*${pattern===3?'.36':'1.'};
+      diffuseColor.rgb+=vec3(.54,.82,.88)*glint*top;
       `);
   };
   return m;
@@ -80,7 +79,7 @@ function eyes(root,x,y,z,size){
   }
 }
 export function dolphin(){
-  const root=new T.Group(), m=skin(0xffc2c3,1);
+  const root=new T.Group(), m=dolphinSkin(0xffc2c3);
   loft(root,m,[[-1.61,-.015,.003,.003],[-1.58,-.019,.047,.056],[-1.46,-.02,.066,.077],
     [-1.29,-.012,.078,.109],[-1.23,.021,.121,.138],[-1.16,.062,.181,.166],[-1.04,.076,.224,.206],
     [-.85,.061,.265,.25],[-.56,.045,.304,.289],[-.24,.04,.316,.294],[.14,.045,.287,.261],
@@ -99,112 +98,85 @@ export function dolphin(){
 }
 
 export const animals=['鯨鯊','石斑魚','海龜','魟魚','鯊魚'];
-// Local head direction of each photo (positive Y points up). The approach
-// switches the turtle to a close-up taken from the other side.
-const headings=[[-1,.05],[-1,-.09],[1,.46],[1,-.34],[-1,.04],[-1,.46]];
-const photoFiles=['','grouper','turtle','ray','shark','hawksbill'];
-const photos=photoFiles.map(file=>{
-  if(!file)return null;
-  const tex=loader.load(`assets/${file}.png`);tex.colorSpace=T.SRGBColorSpace;return tex;
-});
-// Project the supplied photographic silhouettes onto a curved surface. The
-// front of the net passes in front of the body; its back is occluded by it.
-export function specimen(i,near=false){
-  const index=i===2&&near?5:i;
-  const heading=new T.Vector3(...headings[index],0).normalize();
-  if(!i){
-    const whale=animal(0);
-    whale.userData.heading=new T.Vector3(-1,0,0).applyQuaternion(whale.quaternion);
-    return whale;
-  }
-  const aspect=[1,1.89,1.49,1.92,1.95,1.6][index];
-  const geometry=new T.PlaneGeometry(2.3,2.3/aspect,32,20);
-  const pos=geometry.attributes.position;
-  for(let j=0;j<pos.count;j++){
-    const radius=pos.getX(j)**2+(pos.getY(j)*aspect)**2;
-    pos.setZ(j,.31*Math.sqrt(Math.max(0,1-radius/1.4)));
-  }
-  const material=new T.MeshBasicMaterial({map:photos[index],alphaTest:.36,side:T.DoubleSide,fog:false});
+// Net-free skins and their matching depth profiles are shared across every shot.
+const species=[
+  ['whaleshark',2.58,-1,.025],['grouper',2.20,-1,-.03],
+  ['hawksbill',2.12,-1,.33],['stingray',2.50,1,-.09],['reefshark',2.55,-1,-.015]
+];
+const bodies=species.map((_,i)=>{
+  const map=new T.Texture();map.colorSpace=T.SRGBColorSpace;
+  const material=new T.MeshBasicMaterial({map,alphaTest:.44,fog:false});
   material.onBeforeCompile=shader=>{
     shader.uniforms.seconds=clock;
-    shader.uniforms.forward={value:Math.sign(heading.x)};
-    shader.vertexShader='uniform float forward;uniform float seconds;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+    shader.uniforms.kind={value:i};
+    shader.uniforms.sun={value:light};
+    shader.vertexShader='uniform float seconds,kind; varying vec3 surface;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
-      float tail=-position.x*forward;
-      transformed.z+=.12*pow(max(0.,tail),2.)*sin(seconds*3.-tail*2.);
-      transformed.y+=.032*sin(seconds*2.-tail*2.8);`);
-  };
-  const body=new T.Mesh(geometry,material);
-  body.userData.heading=heading;
-  return body;
-}
-function turtleSkin(){
-  const mat=plain(0x8b9467);
-  mat.onBeforeCompile=s=>{
-    s.vertexShader='varying vec3 localPos;\n'+s.vertexShader.replace('#include <begin_vertex>',`
-      #include <begin_vertex>
-      localPos=position;`);
-    s.fragmentShader='varying vec3 localPos;\n'+s.fragmentShader.replace('#include <color_fragment>',`
+      if(kind==2.){
+        float stroke=sin(seconds*1.85-uv.x*1.4);
+        float flipper=(1.-smoothstep(.02,.50,uv.y))*(1.-smoothstep(.70,.84,uv.x));
+        transformed.y+=flipper*.12*stroke;
+        transformed.x-=flipper*.07*stroke;
+        transformed.z+=flipper*.18*cos(seconds*1.85-uv.x*1.4);
+      }else if(kind==3.){
+        float wing=smoothstep(.16,.50,abs(uv.y-.5));
+        float wave=sin(2.6*seconds+5.*uv.x);
+        transformed.z+=.21*wing*wave;
+        transformed.y+=.065*wing*wave+.06*(1.-smoothstep(.0,.48,uv.x))*sin(2.1*seconds+7.*uv.x);
+      }else{
+        float tail=smoothstep(.32,1.,uv.x);
+        float phase=seconds*(kind==1.?3.65:2.65)-uv.x*4.2;
+        transformed.z+=tail*.23*sin(phase);
+        transformed.x-=tail*.045*sin(phase)*sin(phase);
+        transformed.y+=tail*.028*cos(phase);
+      }
+      surface=transformed;`);
+    shader.fragmentShader='uniform float seconds; uniform sampler2D sun; varying vec3 surface;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
       #include <color_fragment>
-      vec3 p=localPos*7.5;
-      p+=.12*sin(p.zxy*3.+p.yzx);
-      float spots=length(fract(p)-.5);
-      diffuseColor.rgb=mix(vec3(.064,.076,.039),vec3(.48,.48,.24),smoothstep(.38,.55,spots));
-      diffuseColor.rgb*=.82+.18*sin(p.y*4.);`);
+      float glow=texture2D(sun,surface.xy*vec2(.33,.22)+surface.z*.17+seconds*vec2(.021,.014)).r;
+      float top=smoothstep(-.48,.36,surface.y);
+      diffuseColor.rgb*=vec3(.73,.93,1.)*(.82+.22*top+.38*glow*top);
+      diffuseColor.rgb+=vec3(.001,.011,.017);`);
   };
-  return mat;
+  const geometry=new T.PlaneGeometry(1,1,96,48),back=geometry.clone();
+  // Reverse the far flank's winding, not its transform: both flanks must
+  // follow the same stroke in the vertex shader.
+  back.index.array.reverse();
+  return {map,material,geometry,back};
+});
+async function loadBodies(){
+  const profiles=new Image();profiles.src='assets/profiles.png';
+  await Promise.all([profiles.decode(),...bodies.map(({map},i)=>loadInto(map,species[i][0]+'.webp'))]);
+  const canvas=document.createElement('canvas');
+  canvas.width=97;canvas.height=49;
+  const ctx=canvas.getContext('2d',{willReadFrequently:true});
+  bodies.forEach(({geometry,back,map},i)=>{
+    ctx.drawImage(profiles,0,-49*i);
+    const depths=ctx.getImageData(0,0,97,49).data;
+    const {position,uv}=geometry.attributes,w=species[i][1],h=w*map.image.height/map.image.width;
+    for(let j=0;j<position.count;j++){
+      const x=(uv.getX(j)-.5)*w,y=(uv.getY(j)-.5)*h;
+      const z=Math.max(0,depths[j*4]-10)*w/1020;
+      position.setXYZ(j,x,y,z);
+      back.attributes.position.setXYZ(j,x,y,-z);
+    }
+    position.needsUpdate=back.attributes.position.needsUpdate=true;
+    geometry.computeBoundingSphere();back.computeBoundingSphere();
+  });
+}
+export function loadDiveWorld(){
+  return Promise.all([loadInto(reefPhoto,'reef.webp'),loadInto(wreckPhoto,'wreck.webp'),loadBodies()]);
 }
 export function animal(i){
-  const g=new T.Group();
-  if(i===2){
-    const shell=skin(0x78512e,3),gold=plain(0xcfac69),hide=turtleSkin();
-    oval(g,gold,0,0,0,.8,.24,.59);
-    oval(g,shell,0,.07,0,.78,.3,.57);
-    oval(g,hide,-.83,.025,0,.34,.165,.17);
-    oval(g,gold,-1.098,-.013,0,.102,.106,.112);
-    eyes(g,-.987,.073,.147,.037);
-    for(const s of [-1,1]){
-      const flipper=loft(g,hide,[[.28,-.5,.18,.082],[.61,-.545,.175,.066,-.098],[.91,-.427,.133,.043,-.235],[1.12,-.235,.018,.012,-.28]],'z',16);
-      flipper.scale.z=s;
-      flipper.onBeforeRender=()=>{flipper.rotation.x=s*.12*Math.sin(clock.value*2.4);};
-      oval(g,hide,.61,-.092,s*.399,.311,.065,.132).rotation.y=-s*.6;
-    }
-    g.rotation.set(.49,.54,-.04);
-  }else if(i===3){
-    const m=skin(0x24455a);
-    for(const s of [-1,1]){
-      loft(g,m,[[0,0,.69,.19],[.4,-.08,.53,.137],[.88,-.03,.263,.067,.134],[1.41,.186,.01,.008,.47]],'z').scale.z=s;
-      oval(g,m,-.681,0,.247*s,.24,.069,.065);
-    }
-    oval(g,m,1,0,0,.78,.022,.022);
-    eyes(g,-.557,.063,.373,.038);
-    g.rotation.set(.41,.89,-.15);
-  }else{
-    const wrasse=i===1, m=skin(wrasse?0x27ba9e:i===0?0x45758a:0x7d97a3,i===0?2:0);
-    loft(g,m,[[-1.23,0,.01,.01],[-1.13,0,.15,.26],[-.84,.045,.29,.317],[-.38,.035,.33,.32],[.1,0,.28,.241],[.8,0,.101,.09],[1.23,0,0,0]]);
-    loft(g,m,[[.13,0,.29,.08],[.38,.08,.15,.04],[.66,.24,.002,.002]],'y',12);
-    for(const k of [-1,1]){
-      loft(g,m,[[.17,-.51,.176,.08,-.06],[.48,-.35,.163,.04,-.13],[.75,-.09,.01,.01,-.192]],'z',16).scale.z=k;
-      loft(g,m,[[0,1,.136,.08],[.22,1.105,.111,.05],[.53,1.303,.005,.003]],'y',16).scale.y=k;
-    }
-    if(i===4)oval(g,m,-1.108,.011,0,.166,.101,.604);
-    if(wrasse){
-      oval(g,m,-.83,.206,0,.254,.244,.214);
-      oval(g,plain(0xf3ba6b),-1.18,-.04,0,.126,.075,.136);
-      g.scale.set(.77,1.31,1);
-    }
-    eyes(g,-1.036,.057,i===4?.543:.286,.037);
-    g.rotation.set(.19,.33,.05);
-  }
+  const g=new T.Group(),{geometry,back,material}=bodies[i];
+  part(g,geometry,material);part(g,back,material);
+  g.userData.heading=new T.Vector3(species[i][2],species[i][3],.08).normalize();
   return g;
 }
 
 export function ocean(scene){
-  const sea=loader.load('assets/sea.jpg'); sea.colorSpace=T.SRGBColorSpace;
   const sky=part(scene,new T.SphereGeometry(75,64,40),new T.MeshBasicMaterial({map:sea,side:T.BackSide,fog:false,depthWrite:false}));
   sky.renderOrder=-10;
-  const reefPhoto=loader.load('assets/reef.jpg'), wreckPhoto=loader.load('assets/wreck.jpg');
-  for(const tex of [reefPhoto,wreckPhoto])tex.colorSpace=T.SRGBColorSpace;
   const backdrop=new T.ShaderMaterial({
     uniforms:{reef:{value:reefPhoto},wreck:{value:wreckPhoto},ocean:{value:sea},angle:{value:0},close:{value:0}},
     depthWrite:false,side:T.BackSide,
@@ -306,7 +278,7 @@ export function ocean(scene){
     sky.visible=reef.visible=school.visible=particles.visible=!underwater.visible;
     underwater.position.copy(position);
     backdrop.uniforms.angle.value=yaw;
-    backdrop.uniforms.close.value=state.choice<0?0:1-state.travel/3.2;
+    backdrop.uniforms.close.value=state.choice<0?0:(1-state.travel/3.2)*Math.max(0,1-state.escape*3);
     sky.position.copy(position);particles.position.y=Math.sin(t*.28)*.55;
     school.position.x=1.9*Math.sin(.115*t);
     sand.offset.x=t*.031;

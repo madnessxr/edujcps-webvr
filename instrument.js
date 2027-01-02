@@ -1,9 +1,10 @@
 // Design coordinates follow the teacher's 1024 × 576 reference frames.
 const art={};
-export const imagesReady=Promise.all(['bay.jpg','dolphin.png','ferry.png','crest.png','emblem.png',
-  'visor.webp','glass.webp','glove.png','torch.png','shears.png'].map(async file=>{
+const load=files=>Promise.all(files.map(async file=>{
   const img=new Image();img.src='assets/'+file;await img.decode();art[file.split('.')[0]]=img;
 }));
+export const imagesReady=load(['bay.webp','dolphin.png','ferry.png','crest.png','emblem.png']);
+export const loadEquipment=()=>load(['visor.webp','glass.webp','glove.webp','torch.webp','shears.webp']);
 const white='#f4fcff',ice='#8beeff',aqua='#72ffff',amber='#ffc16c',navy='#082334da';
 const tau=2*Math.PI;
 function begin(p,view){

@@ -1,7 +1,4 @@
 import * as T from './assets/three.js';
-const labels=new Image();
-labels.src='assets/labels.png';
-export const ready=labels.decode();
 const mint='#8cefff', white='#f5ffff', dark='#04273b';
 export function panel(parent,w,h,overlay=true){
   const canvas=document.createElement('canvas');
@@ -98,7 +95,10 @@ export function subtitle(p,chapter,index,ended){
     button(p,c,'skip',1216,144,184,71,'跳過',false);
   }
 }
-export function badges(p){
+export async function badges(p){
+  const labels=new Image();
+  labels.src='assets/labels.webp';
+  await labels.decode();
   const c=p.paint();
   box(c,0,0,900,750,'white',30);c.drawImage(labels,0,0,900,750);
 }

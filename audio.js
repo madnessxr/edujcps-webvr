@@ -1,11 +1,16 @@
 // Everything, including the short synthesized cues, runs through the existing mute bus.
 export function soundscape(ctx,bus){
-  const loops=['motor','scuba'].map(async key=>{
+  const loops=[];
+  async function load(key){
     try{
       const r=await fetch(`assets/${key}.mp3`);
       return await ctx.decodeAudioData(await r.arrayBuffer());
     }catch(e){console.warn('Ambient track unavailable',key,e);return null;}
-  });
+  }
+  function preload(chapter){
+    return loops[chapter]??=load(chapter?'scuba':'motor');
+  }
+  preload(0);
   const noise=ctx.createBuffer(1,ctx.sampleRate*2,ctx.sampleRate);
   const samples=noise.getChannelData(0);
   for(let i=0;i<samples.length;i++)samples[i]=Math.random()*2-1;
@@ -20,7 +25,7 @@ export function soundscape(ctx,bus){
   }
   async function begin(chapter){
     stop();
-    const token=version, buffer=await loops[chapter];
+    const token=version, buffer=await preload(chapter);
     if(token!==version||!buffer)return;
     const src=ctx.createBufferSource(),level=ctx.createGain();
     src.buffer=buffer;src.loop=true;
@@ -46,7 +51,7 @@ export function soundscape(ctx,bus){
     notes.forEach((n,i)=>cue(n,win?n:n*.78,i*.15,.84,.115,win?'sine':'triangle',.03));
   }
   return {
-    begin,stop,result,
+    begin,stop,result,preload,
     wrong(){
       // Two falling notes stay audible over the boat, even on phone speakers.
       cue(520,360,0,.24,.21,'triangle');

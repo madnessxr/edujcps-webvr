@@ -1,5 +1,5 @@
 import * as T from './assets/three.js';
-import {specimen,animals} from './world.js';
+import {animal,animals} from './world.js';
 import {panel} from './panels.js';
 import {frameCard} from './instrument.js';
 
@@ -71,7 +71,7 @@ function weave(side,width,height,depth){
 }
 
 function makeNet(scene,i){
-  const group=new T.Group(), creature=specimen(i),closeup=i===2?specimen(i,true):creature;
+  const group=new T.Group(), creature=animal(i);
   const yaw=[Math.PI,.184,.504,-.176,-.504][i];
   const radius=9;
   group.rotation.y=yaw;
@@ -101,7 +101,6 @@ function makeNet(scene,i){
     knots.push(node);
   }
   group.add(...sides,creature,target,...knots);
-  if(closeup!==creature)group.add(closeup);
   scene.add(group);group.visible=false;
   function reset(){
     for(const side of sides){side.position.set(0,0,0);side.rotation.z=0;}
@@ -119,24 +118,25 @@ function makeNet(scene,i){
     }
     const f=selected?1-s.travel/3.2:0;
     for(const n of knots)n.visible=selected&&!s.found.includes(n.userData.index);
-    const body=f>.48?closeup:creature;
-    creature.visible=closeup.visible=false;body.visible=true;
-    body.scale.setScalar((i===2 ? .92 : 1.01)-f*.32);
-    body.position.set(0,.035*Math.sin(t*2+i),.05);
-    sides.forEach(side=>side.visible=selected);
-    if(escape){
-      const f=escape/1.9;
+    creature.scale.setScalar((i===2 ? .96 : 1)-f*.23);
+    creature.position.set(0,.029*Math.sin(t*1.65+i),.04);
+    creature.rotation.set(.025*Math.sin(t*1.7+i),.085*Math.sin(t*1.25+i),.026*Math.cos(t*1.65+i));
+    const released=s.mode==='escape';
+    sides.forEach(side=>side.visible=!released||escape<.35);
+    if(released){
+      // Drop both halves behind the animal immediately, before it starts swimming.
+      const drop=Math.min(1,escape/.35);
       sides.forEach((side,k)=>{
         const dir=k?1:-1;
-        side.position.set(dir*1.9*f,-3*f*f,0);side.rotation.z=-dir*f*.7;
+        side.position.set(dir*(.93+drop),-.28-3*drop*drop,-1.45);side.rotation.z=-dir*drop*.7;
       });
-      // Both the direction and the animal live in the net's local frame.
-      body.position.addScaledVector(body.userData.heading,6*f*(.25+.75*f));
+      const f=Math.max(0,(escape-.35)/1.55);
+      creature.position.addScaledVector(creature.userData.heading,6*f*(.25+.75*f));
     }
     for(const node of knots)
       node.userData.light.scale.setScalar(2.65+.4*Math.sin(t*4+node.userData.index));
   }
-  return {group,creature,yaw,radius,knots,target,card,reset,animate};
+  return {group,creature,sides,yaw,radius,knots,target,card,reset,animate};
 }
 
 function bubbles(scene){

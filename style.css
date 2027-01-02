@@ -3,8 +3,10 @@
 body{margin:0;background:#042942;overflow:hidden;user-select:none}
 #ocean,#interface{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
 #interface{pointer-events:none}
-.menu #interface{background:linear-gradient(0deg,#00172caa,transparent 29%),url("assets/reef.jpg") center/cover}
-.menu.surface #interface{background:linear-gradient(0deg,#00172ca8,transparent 30%),url("assets/bay.jpg") center/cover}
+.menu #interface{background:linear-gradient(0deg,#00172caa,transparent 29%),url("assets/reef.webp") center/cover #042942}
+.menu.surface #interface{background:linear-gradient(0deg,#00172ca8,transparent 30%),url("assets/bay.webp") center/cover #042942}
+.booting #sound{visibility:hidden}
+.actions button:disabled{opacity:.65;cursor:wait}
 header,footer,nav,.brand,button,.eyebrow,.actions,footer div{display:flex;align-items:center}
 header,footer{position:absolute;left:var(--edge);right:var(--edge);justify-content:space-between}
 header{top:0;left:0;right:0;padding:12px var(--edge);background:#041f32e8;border-bottom:1px solid #86f2ff88}

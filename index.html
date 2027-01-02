@@ -5,7 +5,12 @@
 <title>海洋守護隊 · 大嶼山海域</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="style.css">
-<body>
+<link rel="preload" as="image" href="assets/bay.webp">
+<link rel="modulepreload" href="assets/three.js">
+<link rel="preload" as="image" href="assets/dolphin.png">
+<link rel="preload" as="image" href="assets/ferry.png">
+<link rel="preload" as="image" href="assets/emblem.png">
+<body class="menu surface booting">
 <canvas id="ocean" aria-label="大嶼山海域 3D 遊戲"></canvas>
 <div id="interface">
   <header>
@@ -18,7 +23,7 @@
       <button id="change" hidden>切換模式</button>
     </nav>
   </header>
-  <section id="choose" hidden aria-labelledby="modeTitle">
+  <section id="choose" aria-labelledby="modeTitle">
     <h1 id="modeTitle">海洋守護隊</h1>
     <p>選擇遊玩模式</p>
     <div class="modes">
@@ -26,26 +31,36 @@
         <svg viewBox="0 0 48 40" aria-hidden="true"><rect x="2" y="3" width="36" height="25" rx="3"/><path d="M18 28v7M10 35h15"/><rect x="28" y="13" width="17" height="24" rx="3" fill="#0a3047"/><path d="M35 33h3"/></svg>
         <span>螢幕模式<small>電腦、手機或平板電腦</small></span>
       </button>
-      <button id="vr">
+      <button id="vr" disabled>
         <svg viewBox="0 0 48 40" aria-hidden="true"><path d="M8 8h32q4 0 5 5l1 14q0 6-6 6h-6q-4 0-6-5l-1-2h-6l-1 2q-2 5-6 5H8q-6 0-6-6l1-14q1-5 5-5Z"/><circle cx="14" cy="20" r="4"/><circle cx="34" cy="20" r="4"/></svg>
         <span>VR 模式<small>Quest 或其他 WebXR 頭盔</small></span>
       </button>
     </div>
-    <p id="modeStatus" role="status"></p>
+    <p id="modeStatus" role="status">正在準備遊戲，可先查看螢幕模式說明。</p>
   </section>
   <main hidden>
-    <div class="eyebrow"><b id="chapter"></b><i></i><svg viewBox="0 0 24 24"><path d="M20 10q0 5-8 12Q4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.6"/></svg>大嶼山海域</div>
-    <h1></h1>
-    <p id="copy"></p>
-    <div class="actions"><button id="primary"></button><button id="secondary"></button></div>
+    <div class="eyebrow"><b id="chapter">任務 01 / 02</b><i></i><svg viewBox="0 0 24 24"><path d="M20 10q0 5-8 12Q4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.6"/></svg>大嶼山海域</div>
+    <h1>中華白海豚<br><span>通報挑戰</span></h1>
+    <p id="copy">海豚只浮現 3 秒，下潛後點選牠們出沒的水域。<br>三輪分別找出 2、3、4 處，共有 30 秒作答。</p>
+    <div class="actions"><button id="primary" disabled>準備中…</button><button id="secondary" disabled>直接挑戰</button></div>
   </main>
   <aside hidden><span></span><b></b><em></em></aside>
   <footer hidden>
     <div>螢幕模式　｜　滑鼠或觸控</div>
     <div id="route"></div>
   </footer>
-  <div id="message" role="status">正在載入海域…</div>
+  <div id="message" role="status"></div>
 </div>
-<script type="module" src="game.js"></script>
+<script>
+  // The rules are usable even while the 3D engine is downloading.
+  document.querySelector('#screen').onclick=()=>{
+    document.querySelector('#choose').hidden=true;
+    document.querySelector('main').hidden=false;
+  };
+  import('./game.js').catch(error=>{
+    document.querySelector('#message').textContent='未能載入遊戲，請檢查連線及瀏覽器的 WebGL 支援，再重新整理。';
+    console.error(error);
+  });
+</script>
 </body>
 </html>

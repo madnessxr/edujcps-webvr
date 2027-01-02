@@ -1,7 +1,7 @@
 import * as T from './assets/three.js';
-import {ocean,dolphin,animal,animals,specimen} from './world.js';
-import {panel,ready,menuPanel,script,subtitle,badges} from './panels.js';
-import {chart,spots,diveHud,equipment,imagesReady} from './instrument.js';
+import {ocean,dolphin,animal,animals,loadOcean,loadDiveWorld} from './world.js';
+import {panel,menuPanel,script,subtitle,badges} from './panels.js';
+import {chart,spots,diveHud,equipment,imagesReady,loadEquipment} from './instrument.js';
 import {rescue} from './rescue.js';
 import {soundscape} from './audio.js';
 
@@ -15,7 +15,7 @@ renderer.xr.setFramebufferScaleFactor(.9);
 const scene=new T.Scene(), rig=new T.Group(), camera=new T.PerspectiveCamera(54,1,.04,100);
 scene.background=new T.Color(0x034865);
 scene.add(rig);rig.add(camera);
-const water=ocean(scene);
+let water,dive,nets=[],rescued=[];
 const stage=new T.Group(),head=new T.Group();
 rig.add(stage,head);
 const hero=dolphin(), calf=dolphin(), turtle=animal(2);
@@ -23,16 +23,12 @@ stage.add(hero,calf,turtle);
 const menu=panel(stage,1080,644),board=panel(stage,1536,864),hud=panel(head,1536,864);
 const prompt=panel(head,1536,864),caption=panel(stage,1360,206),logos=panel(stage,900,750);
 hud.renderOrder=12;
-const dive=rescue(scene,head),nets=dive.nets;
-const rescued=animals.map((_,i)=>{
-  const a=specimen(i,true);stage.add(a);a.visible=false;return a;
-});
 const s={chapter:0,mode:'loading',choice:-1};
 const inVR=()=>renderer.xr.isPresenting;
 const menuModes=['intro','ready','failed','finish'];
 const screens={
   intro:[
-    [['中華白海豚','通報挑戰'],['海豚只浮現 3 秒，下潛後點選牠們出沒的水域。','三輪分別找出 2、3、4 處，共有 30 秒作答。']],
+    [[$('main h1').firstChild.textContent,$('main h1 span').textContent],$('#copy').innerHTML.split('<br>')],
     [['潛水員','清理鬼網'],['凝視同一張鬼網 3 秒，便會自動游近。','逐一按住 4 個發光網結，30 秒內救出一隻。']]
   ],
   ready:[
@@ -48,14 +44,38 @@ const screens={
 const buttons={intro:['開始練習','直接挑戰'],ready:['開始挑戰','再練習'],failed:['重新挑戰','返回練習'],finish:['重新開始','重溫標誌']};
 let targets=[],activeMenu,holding=null,hover=null,t=0,muted=false;
 let context,volume,voice,voiceStart,ended=false,spoken=-1,fallback=0,audio;
-const tracks=['report','rescue'].map(key=>fetch(`assets/${key}.mp3`).then(r=>r.arrayBuffer()).catch(()=>null));
-let buffers;
+const buffers=[];
+function loadVoice(chapter){
+  const key=chapter?'rescue':'report';
+  return buffers[chapter]??=fetch(`assets/${key}.mp3`).then(r=>r.arrayBuffer())
+    .then(data=>context.decodeAudioData(data)).catch(()=>null);
+}
+function prepareOcean(){
+  water??=ocean(scene);
+  loadOcean().catch(()=>{}); // The 3D scene also works without its sky texture.
+}
+let diveLoading,diveReady=false;
+function prepareDive(){
+  if(diveLoading)return diveLoading;
+  if(!dive){
+    dive=rescue(scene,head);nets=dive.nets;
+    rescued=animals.map((_,i)=>{
+      const a=animal(i);stage.add(a);a.visible=false;return a;
+    });
+    layout();
+  }
+  audio.preload(1);loadVoice(1);
+  diveLoading=Promise.all([loadDiveWorld(),loadEquipment(),badges(logos)])
+    .then(()=>diveReady=true)
+    .catch(()=>{diveLoading=null;return false;});
+  return diveLoading;
+}
 function unlock(){
   if(!context){
     context=new AudioContext();volume=context.createGain();volume.connect(context.destination);
     audio=soundscape(context,volume);
     volume.gain.value=+!muted;
-    buffers=tracks.map(async track=>(await track)?context.decodeAudioData(await track).catch(()=>null):null);
+    loadVoice(0);
   }
   if(context.state==='suspended')context.resume();
 }
@@ -175,7 +195,30 @@ function approach(){
   }
 }
 function start(practice){
-  clear();tone(430);
+  if(s.chapter&&!diveReady){
+    const button=practice?'練習':'挑戰';
+    const status=lines=>{
+      $('#copy').textContent=lines[0];
+      menuPanel(menu,{...activeMenu,lines});
+    };
+    status(['正在準備海底場景…','準備好才開始計時。']);
+    $('#primary').disabled=$('#secondary').disabled=true;
+    targets=[];
+    prepareDive().then(ok=>{
+      $('#primary').disabled=$('#secondary').disabled=false;
+      if(ok)start(practice);
+      else{
+        targets=[menu];
+        status([`未能載入海底場景，請再按一次${button}。`]);
+      }
+    });
+    return;
+  }
+  if(!s.chapter){
+    prepareOcean();
+    prepareDive();
+  }
+  clear();last=0;tone(430);
   audio.begin(s.chapter);
   Object.assign(s,{mode:s.chapter?'dive':'map',practice,time:30,round:0,found:[],choice:-1,
     focus:-1,gaze:0,travel:0,progress:0,escape:0});
@@ -184,10 +227,14 @@ function start(practice){
   }else{
     document.body.classList.add('diving');
     hud.visible=prompt.visible=true;targets=[hud,...nets.map(n=>n.card)];
-    if(!s.vr&&camera.aspect<1)camera.rotation.y=nets[2].yaw;
+    if(!s.vr&&camera.aspect<1){
+      camera.rotation.y=nets[2].yaw;
+      head.quaternion.copy(camera.quaternion);
+    }
     nets.forEach(n=>{n.reset();n.group.updateMatrixWorld(true);});
     diveHud(hud,s);equipment(prompt,true,s);
   }
+  rig.updateMatrixWorld(true);
 }
 function selectArea(id){
   if(s.flash>0||s.found.includes(id))return;
@@ -265,7 +312,7 @@ async function narrate(review=false){
   }else hero.visible=true;
   speak(0);
   if(review){finishVoice();return;}
-  const buffer=await buffers[s.chapter];
+  const buffer=await loadVoice(s.chapter);
   if(seq!==sequence||s.mode!=='voice'||ended)return;
   if(!buffer||context.state!=='running'){fallback=.001;return;}
   voice=context.createBufferSource();voice.buffer=buffer;voice.connect(volume);
@@ -382,6 +429,7 @@ for(const event of ['sessionstart','sessionend'])renderer.xr.addEventListener(ev
     for(const hand of controllers)hand.visible=false;
   }
   menu.visible=inVR()&&menuModes.includes(s.mode);
+  if(inVR())prepareOcean();
   if(menuModes.includes(s.mode))chooseMode(!inVR());
   interrupt();layout();syncPause();
 });
@@ -484,9 +532,14 @@ function updateHead(frame,dt){
   }
 }
 try{
-  await Promise.all([ready,imagesReady]);
-  badges(logos);layout();show('intro');chooseMode(true);message.textContent='';
+  await imagesReady;
+  const choosing=!$('#choose').hidden;
+  layout();show('intro');chooseMode(choosing);
+  document.body.classList.remove('booting');
+  $('#vr').disabled=$('#primary').disabled=$('#secondary').disabled=false;
+  message.textContent='';
   renderer.setAnimationLoop((now,frame)=>{
+    if(!inVR()&&menuModes.includes(s.mode)){last=0;return;}
     const dt=last?Math.max(0,(now-last)/1000):0;last=now;
     if(!paused){
       t+=dt;
@@ -500,7 +553,7 @@ try{
       }else{
         hover=pick(null);canvas.style.cursor=hover!=null?'pointer':searching()?(drag===null?'grab':'grabbing'):'default';
       }
-      tick(dt);pose();dive.draw(s,t,holding);water(t,rig.position,s,nets[s.choice]?.yaw||0);
+      tick(dt);pose();dive?.draw(s,t,holding);water?.(t,rig.position,s,nets[s.choice]?.yaw||0);
     }
     renderer.render(scene,camera);
   });
