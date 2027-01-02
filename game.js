@@ -127,8 +127,16 @@ function layout(){
   if(s.mode==='voice')speak(spoken);
   if(s.mode==='map')chart(board,s,t);
   if(s.mode==='dive'||s.mode==='escape'){
-    if(s.choice>=0)approach();
+    dive.arrange(s,camera);
+    if(s.choice>=0){
+      s.approachScale=nets[s.choice].group.scale.x;
+      approach();
+    }else if(!s.vr){
+      camera.rotation.y=0;head.quaternion.copy(camera.quaternion);
+      interrupt();
+    }
     equipment(prompt,s.choice<0,s);diveHud(hud,s);
+    rig.updateMatrixWorld(true);
   }
   repaint=0;
 }
@@ -169,7 +177,7 @@ function show(mode){
   chooseMode(false);
   $('#chapter').textContent=chapter;
   $('main h1').innerHTML=`${title[0]}<br><span>${title[1]}</span>`;
-  const help=s.chapter&&mode!=='finish'?['左右拖動環顧，點選生物便會自動游近。','30 秒內逐一按住 4 個發光網結，每個約 1 秒。']:lines;
+  const help=s.chapter&&mode!=='finish'?['點選五隻生物中的一隻或下方名稱，便會自動游近。','30 秒內逐一按住 4 個發光網結，每個約 1 秒。']:lines;
   $('#copy').innerHTML=help.join('<br>');
   $('#primary').innerHTML=primary+(mode==='intro'?'<small>30 秒</small>':'');
   $('#secondary').textContent=secondary;
@@ -187,6 +195,7 @@ function round(){
 function approach(){
   const u=1-s.travel/3.2, k=u*u*(3-2*u);
   const focus=nets[s.choice];
+  focus.group.scale.setScalar(T.MathUtils.lerp(s.approachScale,1,k));
   const distance=inVR()?3.4:Math.max(3.65,3.34/camera.aspect);
   rig.position.set(0,0,distance).applyQuaternion(focus.group.quaternion).add(focus.group.position).multiplyScalar(k);
   if(!inVR()){
@@ -227,11 +236,8 @@ function start(practice){
   }else{
     document.body.classList.add('diving');
     hud.visible=prompt.visible=true;targets=[hud,...nets.map(n=>n.card)];
-    if(!s.vr&&camera.aspect<1){
-      camera.rotation.y=nets[2].yaw;
-      head.quaternion.copy(camera.quaternion);
-    }
-    nets.forEach(n=>{n.reset();n.group.updateMatrixWorld(true);});
+    nets.forEach(n=>n.reset());
+    dive.arrange(s,camera);
     diveHud(hud,s);equipment(prompt,true,s);
   }
   rig.updateMatrixWorld(true);
@@ -252,6 +258,7 @@ function selectArea(id){
 }
 function swim(i){
   tap=null;drag=null;turn=0;s.startYaw=camera.rotation.y;
+  s.approachScale=nets[i].group.scale.x;
   equipment(prompt,false,s);repaint=0;
   s.choice=i;s.travel=3.2;targets=[hud];tone(360);
 }

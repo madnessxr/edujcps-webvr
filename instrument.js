@@ -233,9 +233,13 @@ export function chart(p,s,t){
   school(c,true);c.restore();
 }
 
-export function frameCard(p,i,active,vr){
+// Shared by the physical selection targets, labels and bottom shortcuts.
+export const selectionOrder=[2,1,3,4,0];
+const animalNames=['鯨鯊','石斑魚','海龜','魟魚','鯊魚'];
+export function frameCard(p,i,active,vr,compact){
   const c=p.paint(),col=active?'#ffcf6a':'#9ef5ff';
-  const names=['鯨鯊 (Whale Shark)','石斑魚 (Grouper)','海龜 (Sea Turtle)','魟魚 (Stingray)','鯊魚 (Shark)'];
+  const english=['Whale Shark','Grouper','Sea Turtle','Stingray','Shark'];
+  const number=selectionOrder.indexOf(i)+1;
   c.save();c.scale(2,2);
   c.shadowBlur=12;c.shadowColor=col;
   for(const x of [-1,1])for(const y of [-1,1]){
@@ -247,11 +251,16 @@ export function frameCard(p,i,active,vr){
     c.restore();
   }
   c.shadowBlur=0;
-  plate(c,17,12,166,57,6,col);
-  label(c,`[ ${[5,2,1,3,4][i]} ] ${names[i]}`,100,28,14);
-  plate(c,58,41,85,22,6,amber,'#98672cdd');
-  label(c,vr?'◎  凝視拯救':'點選救援',100,52,11);
-  label(c,'⊕',39,51,19,'#ff846f');label(c,'✂',161,51,19,ice);
+  if(compact){
+    plate(c,24,18,152,50,10,col);
+    label(c,`${number}  ${animalNames[i]}`,100,43,25);
+  }else{
+    plate(c,17,12,166,57,6,col);
+    label(c,`[ ${number} ] ${animalNames[i]} (${english[i]})`,100,28,14);
+    plate(c,58,41,85,22,6,amber,'#98672cdd');
+    label(c,vr?'◎  凝視拯救':'點選救援',100,52,11);
+    label(c,'⊕',39,51,19,'#ff846f');label(c,'✂',161,51,19,ice);
+  }
   c.restore();
 }
 
@@ -308,13 +317,13 @@ export function diveHud(p,s){
     if(select){
       const dx=Math.min((w-20)/5,94),y=h-36;
       plate(c,w/2-dx*2.5,y-24,dx*5,48,15);
-      ['海龜','石斑魚','魟魚','鯊魚','鯨鯊'].forEach((name,j)=>{
+      selectionOrder.forEach((id,j)=>{
         const x=w/2+(j-2)*dx;
         if(j)line(c,x-dx/2,y-11,x-dx/2,y+11,'#86dbf580');
-        label(c,name,x,y,16,ice);
-        zone(p,'aim'+[2,1,3,4,0][j],x,y,dx,48);
+        label(c,animalNames[id],x,y,16,ice);
+        zone(p,'aim'+id,x,y,dx,48);
       });
-      label(c,'左右拖動環顧，點選生物或名稱游近',w/2,y-44,15);
+      label(c,'點選海洋生物或下方名稱游近',w/2,y-44,15);
     }else{
       hintBar(c,w,h-37,s.travel?'正在游近…':'逐一按住發光網結約 1 秒');
     }

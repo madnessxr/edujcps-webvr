@@ -1,7 +1,7 @@
 import * as T from './assets/three.js';
 import {animal,animals} from './world.js';
 import {panel} from './panels.js';
-import {frameCard} from './instrument.js';
+import {frameCard,selectionOrder} from './instrument.js';
 
 const tau=Math.PI*2;
 const knotShape=new T.TorusKnotGeometry(.068,.013,80,7,2,3);
@@ -72,10 +72,8 @@ function weave(side,width,height,depth){
 
 function makeNet(scene,i){
   const group=new T.Group(), creature=animal(i);
-  const yaw=[Math.PI,.184,.504,-.176,-.504][i];
+  const vrYaw=[Math.PI,.184,.504,-.176,-.504][i];
   const radius=9;
-  group.rotation.y=yaw;
-  group.position.set(-Math.sin(yaw)*radius,i===3?-.96:-.54,-Math.cos(yaw)*radius);
   const w=[1.48,1.18,1.3,1.55,1.5][i],h=[.68,.72,.77,.75,.69][i],d=[.78,.73,1.01,1.04,.8][i];
   const sides=[weave(-1,w,h,d),weave(1,w,h,d)];
   const target=new T.Mesh(sphere,invisible);
@@ -85,7 +83,20 @@ function makeNet(scene,i){
   card.renderOrder=6;
   card.scale.set(3,3.3,1);card.position.y=.53;
   card.pick=()=>`aim${i}`;
-  let lit,cardVR;
+  let lit,compact=false;
+  function place(slot){
+    if(slot){
+      group.rotation.y=0;
+      group.position.set(slot.x,slot.y,-radius);
+    }else{
+      group.rotation.y=vrYaw;
+      group.position.set(-Math.sin(vrYaw)*radius,i===3?-.96:-.54,-Math.cos(vrYaw)*radius);
+    }
+    compact=!!slot&&slot.width<170;
+    group.scale.setScalar(slot?.scale??1);
+    lit=null;
+    group.updateMatrixWorld(true);
+  }
   const knots=[];
   for(const x of [-1,1])for(const y of [1,-1]){
     const node=new T.Mesh(sphere,invisible);
@@ -113,8 +124,8 @@ function makeNet(scene,i){
     if(!group.visible)return;
     const escape=s.escape,selected=s.choice===i;
     card.visible=!selected;
-    if(!selected&&(lit!==(s.focus===i)||cardVR!==s.vr)){
-      lit=s.focus===i;cardVR=s.vr;frameCard(card,i,lit,cardVR);
+    if(!selected&&lit!==(s.focus===i)){
+      lit=s.focus===i;frameCard(card,i,lit,s.vr,compact);
     }
     const f=selected?1-s.travel/3.2:0;
     for(const n of knots)n.visible=selected&&!s.found.includes(n.userData.index);
@@ -136,7 +147,7 @@ function makeNet(scene,i){
     for(const node of knots)
       node.userData.light.scale.setScalar(2.65+.4*Math.sin(t*4+node.userData.index));
   }
-  return {group,creature,sides,yaw,radius,knots,target,card,reset,animate};
+  return {group,creature,sides,get yaw(){return group.rotation.y;},radius,knots,target,card,reset,animate,place};
 }
 
 function bubbles(scene){
@@ -187,6 +198,32 @@ function meter(parent){
 
 export function rescue(scene,head){
   const nets=animals.map((_,i)=>makeNet(scene,i));
+  function arrange(s,camera){
+    if(s.vr){
+      for(const net of nets)net.place(null);
+      return;
+    }
+    // Fit cards in the available strip between the status bar and shortcuts.
+    // Project into world space so the visible animals and click targets stay together.
+    const {w,h}=s.view;
+    const rows=w/h>=1.48?[5]:w/h<.8?[2,2,1]:[3,2];
+    const top=(h<420?54:70)+(s.practice?48:0);
+    const rowHeight=(h-101-top)/rows.length;
+    const step=Math.min((w-20)/rows[0],rowHeight/1.12,h*.42);
+    const width=step*.92;
+    const unit=2*nets[0].radius*Math.tan(T.MathUtils.degToRad(camera.fov/2))/h;
+    let index=0;
+    rows.forEach((count,row)=>{
+      for(let col=0;col<count;col++){
+        const net=nets[selectionOrder[index++]];
+        net.place({
+          x:(col-(count-1)/2)*step*unit,
+          y:(h/2-top-(row+.5)*rowHeight)*unit-net.card.position.y*width*unit/net.card.scale.x,
+          width,scale:width*unit/net.card.scale.x
+        });
+      }
+    });
+  }
   const targets=nets.map(n=>n.target);
   const aim=new T.Object3D();aim.position.z=-2;head.add(aim);
   const gauge=meter(scene),rise=bubbles(scene);
@@ -199,18 +236,11 @@ export function rescue(scene,head){
     return targets.indexOf(ray.intersectObjects(targets,false)[0]?.object);
   }
   function draw(s,t,holding){
-    for(const n of nets){
-      n.animate(t,s);
-      if(!n.group.visible||!n.card.visible)continue;
-      // Fade labels as their centres leave the screen during a swipe.
-      const edge=s.view?Math.atan(.51*s.view.w/s.view.h):Math.PI;
-      const angle=head.quaternion.angleTo(n.group.quaternion);
-      n.card.material.opacity=s.vr?1:T.MathUtils.smoothstep(edge-angle,-.02,.12);
-    }
+    for(const n of nets)n.animate(t,s);
     rise(t,nets);
     if(s.vr&&s.mode==='dive'&&s.choice<0)gauge(aim,s.gaze/3,s.focus>=0?3.65:1.4);
     else if(holding)gauge(nets[s.choice].knots[holding.id],s.progress,4.35);
     else gauge(null);
   }
-  return {nets,gaze,draw};
+  return {nets,gaze,draw,arrange};
 }
